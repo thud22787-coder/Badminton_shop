@@ -1,4 +1,4 @@
-package com.badminton.shop.catalog.dto;
+package com.badminton.shop.common.dto;
 
 import org.springframework.data.domain.Page;
 

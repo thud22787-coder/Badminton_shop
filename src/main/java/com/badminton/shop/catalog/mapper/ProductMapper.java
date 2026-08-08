@@ -3,6 +3,7 @@ package com.badminton.shop.catalog.mapper;
 import com.badminton.shop.catalog.dto.*;
 import com.badminton.shop.catalog.entity.Product;
 import com.badminton.shop.catalog.entity.ProductImage;
+import com.badminton.shop.catalog.util.ImageResolver;
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
@@ -20,7 +21,7 @@ public class ProductMapper {
                 product.getSalePrice(),
                 product.getRatingAvg(),
                 product.getRatingCount(),
-                findPrimaryImageUrl(product),
+                ImageResolver.primaryImageUrl(product),
                 product.getStatus());
     }
 
@@ -43,15 +44,5 @@ public class ProductMapper {
                         .sorted(Comparator.comparingInt(ProductImage::getSortOrder))
                         .map(ProductImageResponse::from)
                         .toList());
-    }
-
-    private String findPrimaryImageUrl(Product product) {
-        return product.getImages().stream()
-                .filter(ProductImage::isPrimary)
-                .findFirst()
-                .or(() -> product.getImages().stream()
-                        .min(Comparator.comparingInt(ProductImage::getSortOrder)))
-                .map(ProductImage::getUrl)
-                .orElse(null);
     }
 }

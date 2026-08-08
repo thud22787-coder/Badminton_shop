@@ -1,10 +1,10 @@
 package com.badminton.shop.catalog.controller;
 
-import com.badminton.shop.catalog.dto.PageResponse;
 import com.badminton.shop.catalog.dto.ProductDetailResponse;
 import com.badminton.shop.catalog.dto.ProductSummaryResponse;
 import com.badminton.shop.catalog.service.ProductService;
 import com.badminton.shop.common.dto.ApiResponse;
+import com.badminton.shop.common.dto.PageResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 

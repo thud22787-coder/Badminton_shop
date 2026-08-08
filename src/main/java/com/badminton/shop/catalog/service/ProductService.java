@@ -1,6 +1,6 @@
 package com.badminton.shop.catalog.service;
 
-import com.badminton.shop.catalog.dto.PageResponse;
+import com.badminton.shop.common.dto.PageResponse;
 import com.badminton.shop.catalog.dto.ProductDetailResponse;
 import com.badminton.shop.catalog.dto.ProductSummaryResponse;
 import com.badminton.shop.catalog.entity.Product;

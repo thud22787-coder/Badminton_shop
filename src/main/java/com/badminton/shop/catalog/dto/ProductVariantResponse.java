@@ -1,7 +1,7 @@
 package com.badminton.shop.catalog.dto;
 
-import com.badminton.shop.catalog.entity.Product;
 import com.badminton.shop.catalog.entity.ProductVariant;
+import com.badminton.shop.catalog.util.PriceCalculator;
 
 import java.math.BigDecimal;
 
@@ -13,12 +13,8 @@ public record ProductVariantResponse(
         int stockQuantity
 ) {
     public static ProductVariantResponse from(ProductVariant variant) {
-        Product product = variant.getProduct();
-        BigDecimal effectivePrice = variant.getPriceOverride() != null
-                ? variant.getPriceOverride()
-                : (product.getSalePrice() != null ? product.getSalePrice() : product.getBasePrice());
         return new ProductVariantResponse(
                 variant.getId(), variant.getSku(), variant.getVariantName(),
-                effectivePrice, variant.getStockQuantity());
+                PriceCalculator.effectivePrice(variant), variant.getStockQuantity());
     }
 }

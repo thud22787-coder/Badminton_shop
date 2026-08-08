@@ -44,6 +44,14 @@ app:
     refresh-token-expiration: ${JWT_REFRESH_EXP:2592000}   # giây (30 ngày)
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+  frontend:
+    base-url: ${FRONTEND_BASE_URL:http://localhost:5173}   # dùng để redirect sau khi thanh toán VNPay
+  vnpay:
+    tmn-code: ${VNPAY_TMN_CODE:}
+    hash-secret: ${VNPAY_HASH_SECRET:}
+    pay-url: ${VNPAY_PAY_URL:https://sandbox.vnpayment.vn/paymentv2/vpcpay.html}
+    return-url: ${VNPAY_RETURN_URL:http://localhost:8080/api/v1/payments/vnpay/return}
+    ipn-url: ${VNPAY_IPN_URL:http://localhost:8080/api/v1/payments/vnpay/ipn}
 
 # Swagger UI: http://localhost:8080/swagger-ui.html
 springdoc:
