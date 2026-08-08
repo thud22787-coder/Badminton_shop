@@ -1,0 +1,190 @@
+# DECISIONS.md — Architecture Decision Records (ADR)
+
+> Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
+>
+> **QUY TẮC BẮT BUỘC:** Không được tự ý thay đổi một decision có `Status: Accepted`. Nếu có lý do
+> chính đáng để thay đổi, phải tạo decision MỚI (ID tiếp theo) với `Status: Proposed`, ghi rõ
+> decision cũ nào bị supersede và tại sao — không sửa/xóa decision cũ. Sau khi được đồng ý, đổi
+> decision mới thành `Accepted` và cập nhật decision cũ thành `Superseded by ADR-XXX`.
+
+---
+
+### ADR-001
+- **Date:** 2026-08-08
+- **Decision:** Tổ chức code theo **package-by-feature** (`auth/`, `catalog/`, `cart/`, `order/`,
+  `payment/`...), mỗi package tự chứa `entity/repository/dto/mapper/service/controller/`, thay vì
+  package-by-layer (`controllers/`, `services/`, `repositories/` dùng chung).
+- **Reason:** Dễ tìm toàn bộ code liên quan 1 tính năng ở 1 chỗ; giảm coupling giữa các module
+  nghiệp vụ không liên quan; dễ tách microservice sau này nếu cần (không bắt buộc, nhưng không bị
+  cản trở).
+- **Alternatives:** Package-by-layer (phổ biến trong tutorial nhưng khó maintain khi số lượng
+  entity tăng — 1 package `repository/` chứa hàng chục file không liên quan nhau).
+- **Status:** Accepted
+
+---
+
+### ADR-002
+- **Date:** 2026-08-08
+- **Decision:** Mọi HTTP response (thành công lẫn lỗi) bọc trong envelope thống nhất
+  `ApiResponse<T> { success, data, error, timestamp }`. Lỗi nghiệp vụ ném `AppException` (có
+  `ErrorCode`), xử lý tập trung tại `GlobalExceptionHandler` — không controller nào tự trả lỗi
+  thủ công.
+- **Reason:** Frontend chỉ cần 1 logic parse response duy nhất cho toàn bộ API; tránh mỗi
+  endpoint tự định dạng lỗi khác nhau.
+- **Alternatives:** Trả HTTP status thuần (REST "chuẩn") không bọc envelope — bị bác vì khó phân
+  biệt lỗi mạng/lỗi server với lỗi nghiệp vụ có cấu trúc rõ ràng khi debug từ log.
+- **Status:** Accepted
+
+---
+
+### ADR-003
+- **Date:** 2026-08-08
+- **Decision:** Flyway là nguồn quản lý schema DUY NHẤT. `spring.jpa.hibernate.ddl-auto=validate`
+  — Hibernate không bao giờ tự sinh/sửa bảng. Mọi thay đổi DB là 1 file migration mới
+  (`V{n}__ten.sql`); không sửa migration đã áp dụng.
+- **Reason:** Đảm bảo schema giống hệt nhau giữa mọi môi trường (dev/staging/prod), có lịch sử
+  thay đổi rõ ràng, tránh Hibernate tự đoán sai kiểu cột khi entity thay đổi.
+- **Alternatives:** `ddl-auto=update` (Hibernate tự sinh) — bác vì không kiểm soát được DDL thực
+  tế chạy ra (VD: Hibernate có thể không tạo đúng index, FK, CHECK constraint như ý).
+- **Status:** Accepted
+
+---
+
+### ADR-004
+- **Date:** 2026-08-08
+- **Decision:** Xác thực bằng **JWT stateless** (access token 1 giờ + refresh token 30 ngày), không
+  dùng session server-side. `POST /auth/logout` chỉ trả `204`, không thu hồi token phía server.
+- **Reason:** Đơn giản cho giai đoạn hiện tại, không cần Redis/DB tra cứu session mỗi request,
+  scale ngang dễ dàng (không cần sticky session).
+- **Alternatives:** Session + cookie (cần lưu trạng thái server, phức tạp hơn khi scale ngang);
+  JWT + Redis blacklist ngay từ đầu (chưa cần thiết — chưa có yêu cầu nghiệp vụ nào đòi hỏi thu
+  hồi token tức thời).
+- **Status:** Accepted
+- **Note:** Nếu sau này cần thu hồi token tức thời (đổi mật khẩu, khóa tài khoản), đó là 1 ADR
+  mới bổ sung cơ chế blacklist — KHÔNG coi là thay đổi ADR-004, mà là mở rộng thêm.
+
+---
+
+### ADR-005
+- **Date:** 2026-08-08
+- **Decision:** `product_attributes` là bảng key-value (`attr_key`, `attr_value` dạng string tự
+  do) thay vì cột cứng (`weight_column`, `balance_column`...) trên bảng `products`.
+- **Reason:** Chuẩn bị nền tảng dữ liệu cho AI tư vấn (RAG) ở Phase 4 — cần thêm thông số kỹ
+  thuật mới (VD: chất liệu khung, công nghệ độc quyền của hãng) mà không cần migration mỗi lần;
+  đồng thời là "kiến thức" mà hệ thống RAG sẽ retrieve.
+- **Alternatives:** Cột cứng trên `products` (nhanh hơn để query/filter đơn giản, nhưng cứng nhắc,
+  mỗi thông số mới cần 1 migration, và không tự nhiên map sang dạng text cho embedding/RAG).
+- **Status:** Accepted
+
+---
+
+### ADR-006
+- **Date:** 2026-08-08
+- **Decision:** AI Service (RAG/chatbot) sẽ là **service riêng biệt** (dự kiến Python/FastAPI),
+  Spring Boot chỉ đóng vai trò gateway (forward request, validate kết quả, lưu lịch sử hội
+  thoại) — KHÔNG nhét logic AI/embedding vào Spring Boot monolith.
+- **Reason:** Hệ sinh thái AI/ML (embedding models, vector DB client, LLM SDK) mạnh hơn nhiều ở
+  Python; tách service cho phép scale AI riêng (thường tốn tài nguyên hơn CRUD thường) độc lập
+  với backend chính.
+- **Alternatives:** Gọi thẳng Claude API từ Spring Boot (Java SDK có sẵn) — bác vì embedding
+  model + vector DB tooling ở Java kém phong phú hơn, và muốn giữ backend chính đơn giản, không
+  phình to vì thêm 1 domain hoàn toàn khác (AI/RAG).
+- **Status:** Accepted (thiết kế — CHƯA triển khai, xem ARCHITECTURE.md § AI chatbot architecture)
+
+---
+
+### ADR-007
+- **Date:** 2026-08-08
+- **Decision:** RAG dùng **hybrid retrieval**: lọc cứng (giá, tồn kho, thương hiệu) query trực
+  tiếp MySQL qua catalog module hiện có; tìm kiếm ngữ nghĩa (vector search) chỉ áp dụng cho phần
+  "cảm giác/lối chơi" mềm. KHÔNG dùng vector-only retrieval.
+- **Reason:** Vector search không đáng tin cậy cho ràng buộc cứng như "giá dưới 1.5 triệu" hay
+  "còn hàng" — dễ bỏ sót/thừa kết quả. Filter cứng ở SQL chính xác 100%, vector chỉ lo phần AI
+  thực sự cần thiết (ngữ nghĩa).
+- **Alternatives:** Vector-only (nhúng toàn bộ câu hỏi + để LLM tự lọc lại) — bác vì kém chính
+  xác cho ràng buộc số/enum, tốn token hơn để LLM tự lọc.
+- **Status:** Accepted (thiết kế — CHƯA triển khai)
+
+---
+
+### ADR-008
+- **Date:** 2026-08-08
+- **Decision:** `payments` có quan hệ **1-nhiều** với `orders` (`order_id` KHÔNG unique) — 1 đơn
+  có thể có nhiều payment attempt (VD: link VNPay cũ hết hạn, người dùng bấm "thanh toán lại" tạo
+  attempt mới với `vnp_TxnRef` riêng).
+- **Reason:** Giao dịch qua cổng thanh toán bên thứ 3 thường cần định danh giao dịch duy nhất mỗi
+  lần thử; ràng buộc 1-1 sẽ buộc phải xóa/ghi đè payment cũ, mất lịch sử các lần thử thanh toán
+  thất bại — có giá trị cho việc debug/đối soát.
+- **Alternatives:** 1-1 (đơn giản hơn, nhưng mất lịch sử các lần thử; phải xóa payment cũ mỗi lần
+  tạo lại URL, phức tạp hơn về mặt xử lý race condition khi user bấm thanh toán lại nhiều lần).
+- **Status:** Accepted
+
+---
+
+### ADR-009
+- **Date:** 2026-08-08
+- **Decision:** Trừ/hoàn tồn kho (`product_variants.stock_quantity`) PHẢI qua
+  `SELECT ... FOR UPDATE` (`ProductVariantRepository.findByIdForUpdate`, khóa pessimistic) bên
+  trong 1 `@Transactional`, không đọc-rồi-ghi không khóa.
+- **Reason:** Nhiều request checkout đồng thời cho cùng 1 variant có thể bán vượt tồn kho thực tế
+  nếu không khóa row — đã kiểm chứng bằng test thủ công (mô phỏng hết hàng giữa chừng, xác nhận
+  rollback đúng, không tạo state rác).
+- **Alternatives:** Optimistic locking (`@Version`) — cần thêm logic retry phía client/service khi
+  conflict, phức tạp hơn cho use case tần suất conflict thấp nhưng cần đúng tuyệt đối (bán vợt,
+  không phải hệ thống cực high-throughput); pessimistic đơn giản và đủ dùng ở quy mô hiện tại.
+- **Status:** Accepted
+
+---
+
+### ADR-010
+- **Date:** 2026-08-08
+- **Decision:** Mapping entity↔DTO viết tay bằng static factory method (`XxxResponse.from(entity)`)
+  hoặc `@Component` mapper (`ProductMapper`, `OrderMapper`) cho logic phức tạp — KHÔNG dùng
+  MapStruct dù dependency đã có sẵn trong `pom.xml`.
+- **Reason:** Số lượng field mapping hiện tại nhỏ, viết tay dễ đọc/debug hơn, tránh thêm
+  annotation-processing phức tạp khi chưa thực sự cần. Dependency MapStruct giữ lại phòng khi
+  module sau này (VD: admin CRUD nhiều field) cần giảm boilerplate.
+- **Alternatives:** Dùng MapStruct ngay từ đầu — bác vì overhead học/debug generated code chưa
+  tương xứng với lợi ích ở quy mô hiện tại.
+- **Status:** Accepted
+- **Note:** Nếu 1 module mới quyết định dùng MapStruct, đó là thay đổi cách làm cần ADR mới giải
+  thích lý do, không tự ý trộn 2 cách làm không có lý do rõ ràng.
+
+---
+
+### ADR-011
+- **Date:** 2026-08-08
+- **Decision:** `GET /payments/vnpay/return` (redirect trình duyệt) chỉ verify chữ ký để hiển thị
+  kết quả cho người dùng, KHÔNG ghi DB. `POST /payments/vnpay/ipn` (webhook server-to-server) là
+  nguồn xác thực DUY NHẤT cập nhật `orders.status`/`payments.status`.
+- **Reason:** Người dùng có thể đóng trình duyệt/mất mạng trước khi redirect về `return` URL —
+  nếu dựa vào đó để cập nhật trạng thái thanh toán, đơn hàng có thể mãi mãi ở trạng thái sai. IPN
+  là server-to-server, đáng tin cậy hơn (VNPay retry nếu chưa nhận được ACK hợp lệ).
+- **Alternatives:** Cập nhật ở cả 2 nơi — bác vì có nguy cơ race condition/xử lý trùng giữa 2
+  luồng độc lập; đã giải quyết bằng cách chỉ 1 nguồn xác thực + idempotency check trong IPN
+  (`payment.status != PENDING` → trả `RspCode 02`, không xử lý lại).
+- **Status:** Accepted
+
+---
+
+### ADR-012
+- **Date:** 2026-08-08
+- **Decision:** Docker Compose MySQL dev map ra cổng host **3307** (không phải 3306 mặc định).
+- **Reason:** Máy dev đã có sẵn MySQL service khác chạy ở cổng 3306 (phát hiện lúc chạy
+  `docker compose up`), tránh xung đột cổng thay vì yêu cầu tắt service có sẵn của người khác.
+- **Alternatives:** Dùng cổng 3306 và yêu cầu user tắt MySQL service có sẵn — bác vì không nên
+  đụng vào service không phải do mình khởi động.
+- **Status:** Accepted
+
+---
+
+### ADR-013
+- **Date:** 2026-08-08
+- **Decision:** Phí ship là hằng số cố định trong code (`OrderService.FREE_SHIP_THRESHOLD` =
+  2,000,000đ, `FLAT_SHIPPING_FEE` = 30,000đ) — miễn phí ship nếu subtotal ≥ ngưỡng.
+- **Reason:** MVP cho Phase 2, chưa cần cấu hình động qua DB/admin panel; đơn giản, dễ test.
+- **Alternatives:** Bảng cấu hình phí ship trong DB (linh hoạt hơn nhưng thừa phức tạp cho giai
+  đoạn hiện tại — chưa có admin panel để quản lý giá trị này).
+- **Status:** Accepted
+- **Note:** Khi có admin panel (Phase 3) và cần thay đổi phí ship không cần deploy lại code, đó
+  là ADR mới thay thế ADR-013, không sửa trực tiếp.

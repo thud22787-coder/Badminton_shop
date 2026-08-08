@@ -1,5 +1,9 @@
 # API Specification — Badminton Shop
 
+> Xem [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) và [ARCHITECTURE.md](ARCHITECTURE.md) nếu chưa đọc.
+> File này là **nguồn sự thật cho hợp đồng API** (request/response, mã lỗi) — khi sửa endpoint,
+> cập nhật file này CÙNG LÚC với code, không để lệch.
+
 Base URL: `/api/v1` · Định dạng: JSON · Auth: Bearer JWT
 
 ## Quy ước chung
@@ -40,6 +44,28 @@ Khi lỗi:
 ### Xác thực
 Header: `Authorization: Bearer <accessToken>`
 - 🔓 = public · 🔐 = cần đăng nhập · 👑 = cần role ADMIN/STAFF
+- Chi tiết cơ chế JWT (sinh/verify token, filter, phân quyền theo path): xem
+  [ARCHITECTURE.md § Authentication](ARCHITECTURE.md#authentication). File này chỉ nói về
+  hợp đồng API (client gửi header gì), không lặp lại chi tiết implementation.
+
+### Endpoint structure
+Route theo dạng `/api/v1/{resource}` hoặc `/api/v1/{resource}/{id}`, số nhiều cho collection
+(`/products`, `/orders`). Sub-resource lồng khi thuộc sở hữu rõ ràng của resource cha
+(`/users/me/addresses`, `/orders/{orderCode}/cancel`, `/products/{slug}/reviews`). Định danh
+trong path dùng `slug` cho tài nguyên public cần SEO-friendly URL (`/products/{slug}`), dùng
+`id` số hoặc `orderCode` cho tài nguyên cần tra cứu chính xác không đoán được
+(`/orders/{orderCode}` — cố ý dùng mã đơn thay vì ID số để không lộ thứ tự/số lượng đơn hàng
+qua URL).
+
+Controller tương ứng nằm trong `{module}/controller/` của package cùng tên — VD:
+`GET /api/v1/products` → `catalog/controller/ProductController`. Xem
+[ARCHITECTURE.md § Backend Architecture](ARCHITECTURE.md#backend-architecture) cho cấu trúc
+package đầy đủ.
+
+### API versioning
+Version nằm trong path (`/api/v1`), chưa có version thứ 2. Khi cần breaking change cho 1
+endpoint đã public, tạo `/api/v2/{resource}` cho riêng endpoint đó thay vì đổi cả hệ thống —
+chưa có tiền lệ thực tế nào phải làm việc này, đây là quy ước dự phòng, không phải đã áp dụng.
 
 ---
 
