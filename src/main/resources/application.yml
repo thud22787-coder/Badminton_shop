@@ -1,0 +1,55 @@
+spring:
+  application:
+    name: badminton-shop
+
+  datasource:
+    url: jdbc:mysql://${DB_HOST:localhost}:${DB_PORT:3306}/${DB_NAME:badminton_shop}?useUnicode=true&characterEncoding=UTF-8&serverTimezone=Asia/Ho_Chi_Minh&allowPublicKeyRetrieval=true&useSSL=false
+    username: ${DB_USER:root}
+    password: ${DB_PASSWORD:secret}
+
+  jpa:
+    hibernate:
+      ddl-auto: validate          # Flyway quản lý schema; Hibernate chỉ validate khớp entity
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+    show-sql: false
+
+  flyway:
+    enabled: true
+    baseline-on-migrate: true
+    locations: classpath:db/migration
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 10MB
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: never       # không lộ chi tiết lỗi mặc định; ta tự bọc ở GlobalExceptionHandler
+
+# Cấu hình ứng dụng (đọc trong AppProperties / SecurityConfig)
+app:
+  jwt:
+    secret: ${JWT_SECRET:change-this-to-a-long-random-base64-secret-at-least-32-bytes}
+    access-token-expiration: ${JWT_ACCESS_EXP:3600}        # giây (1 giờ)
+    refresh-token-expiration: ${JWT_REFRESH_EXP:2592000}   # giây (30 ngày)
+  cors:
+    allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
+
+# Swagger UI: http://localhost:8080/swagger-ui.html
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+logging:
+  level:
+    com.badminton.shop: INFO

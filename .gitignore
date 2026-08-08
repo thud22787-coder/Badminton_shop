@@ -1,0 +1,31 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+nbproject/
+.nb-gradle/
+
+# Spring / build
+*.log
+HELP.md
+
+# Secrets & môi trường
+.env
+.env.local
+*.local.yml
+application-local.yml
+
+# OS
+.DS_Store
+Thumbs.db
