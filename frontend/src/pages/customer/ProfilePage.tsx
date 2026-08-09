@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { userApi } from '../../api/user';
 import { extractErrorMessage } from '../../api/client';
+import { validateMaxLength, validatePhone, validateRequired, hasErrors } from '../../utils/validation';
 import type { AddressRequest, AddressResponse } from '../../types/api';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
@@ -24,6 +25,7 @@ export function ProfilePage() {
   // ----- Hồ sơ -----
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('');
+  const [profileFieldErrors, setProfileFieldErrors] = useState<{ fullName?: string; phone?: string }>({});
   const [profileError, setProfileError] = useState<string | null>(null);
   const [profileSaved, setProfileSaved] = useState(false);
 
@@ -46,6 +48,12 @@ export function ProfilePage() {
 
   function handleProfileSubmit(e: FormEvent) {
     e.preventDefault();
+    const errors = {
+      fullName: validateRequired(fullName, 'Họ tên') || validateMaxLength(fullName, 150, 'Họ tên'),
+      phone: validatePhone(phone, false),
+    };
+    setProfileFieldErrors(errors);
+    if (hasErrors(errors)) return;
     updateProfileMutation.mutate();
   }
 
@@ -88,8 +96,8 @@ export function ProfilePage() {
           {profileError && <ErrorMessage message={profileError} />}
           {profileSaved && <p className="text-sm text-green-600">Đã lưu thay đổi.</p>}
           <Input label="Email" value={profile?.email ?? ''} disabled className="bg-gray-50 text-gray-500" />
-          <Input label="Họ tên" required value={fullName} onChange={(e) => setFullName(e.target.value)} />
-          <Input label="Số điện thoại" value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <Input label="Họ tên" required maxLength={150} value={fullName} onChange={(e) => setFullName(e.target.value)} error={profileFieldErrors.fullName} />
+          <Input label="Số điện thoại" value={phone} onChange={(e) => setPhone(e.target.value)} error={profileFieldErrors.phone} />
           <Button type="submit" loading={updateProfileMutation.isPending} className="w-fit">
             Lưu thay đổi
           </Button>

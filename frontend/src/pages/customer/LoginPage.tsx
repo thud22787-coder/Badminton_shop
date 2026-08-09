@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { extractErrorMessage } from '../../api/client';
+import { validateEmail, validateRequired, hasErrors } from '../../utils/validation';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
@@ -14,12 +15,20 @@ export function LoginPage() {
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [fieldErrors, setFieldErrors] = useState<{ email?: string; password?: string }>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+
+  function validate() {
+    const errors = { email: validateEmail(email), password: validateRequired(password, 'Mật khẩu') };
+    setFieldErrors(errors);
+    return !hasErrors(errors);
+  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!validate()) return;
     setLoading(true);
     try {
       await login({ email, password });
@@ -44,6 +53,7 @@ export function LoginPage() {
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           autoComplete="username"
+          error={fieldErrors.email}
         />
         <Input
           id="password"
@@ -53,6 +63,7 @@ export function LoginPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           autoComplete="current-password"
+          error={fieldErrors.password}
         />
         <Button type="submit" loading={loading} className="w-full">
           Đăng nhập

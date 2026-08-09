@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { catalogApi } from '../../api/catalog';
 import { adminTaxonomyApi } from '../../api/admin';
 import { extractErrorMessage } from '../../api/client';
+import { validateMaxLength, validateRequired, validateSlug, hasErrors } from '../../utils/validation';
 import { Spinner } from '../../components/ui/Spinner';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
 import { Button } from '../../components/ui/Button';
@@ -26,6 +27,7 @@ function BrandSection() {
   const queryClient = useQueryClient();
   const { data: brands, isLoading } = useQuery({ queryKey: ['brands'], queryFn: catalogApi.listBrands });
   const [form, setForm] = useState({ name: '', slug: '' });
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; slug?: string }>({});
   const [error, setError] = useState<string | null>(null);
 
   const createMutation = useMutation({
@@ -47,6 +49,12 @@ function BrandSection() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    const errors = {
+      name: validateRequired(form.name, 'Tên thương hiệu') || validateMaxLength(form.name, 150, 'Tên thương hiệu'),
+      slug: validateSlug(form.slug, 180),
+    };
+    setFieldErrors(errors);
+    if (hasErrors(errors)) return;
     createMutation.mutate();
   }
 
@@ -55,8 +63,8 @@ function BrandSection() {
       <h2 className="mb-3 text-lg font-semibold text-gray-900">Thương hiệu</h2>
       {error && <ErrorMessage message={error} />}
       <form onSubmit={handleSubmit} className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4">
-        <Input label="Tên" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <Input label="Slug" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+        <Input label="Tên" required maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={fieldErrors.name} />
+        <Input label="Slug" required maxLength={180} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} error={fieldErrors.slug} />
         <Button type="submit" loading={createMutation.isPending}>
           Thêm thương hiệu
         </Button>
@@ -80,6 +88,7 @@ function CategorySection() {
   const queryClient = useQueryClient();
   const { data: categories, isLoading } = useQuery({ queryKey: ['categories'], queryFn: catalogApi.listCategoryTree });
   const [form, setForm] = useState({ name: '', slug: '', parentId: '' });
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; slug?: string }>({});
   const [error, setError] = useState<string | null>(null);
 
   const createMutation = useMutation({
@@ -107,6 +116,12 @@ function CategorySection() {
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    const errors = {
+      name: validateRequired(form.name, 'Tên danh mục') || validateMaxLength(form.name, 150, 'Tên danh mục'),
+      slug: validateSlug(form.slug, 180),
+    };
+    setFieldErrors(errors);
+    if (hasErrors(errors)) return;
     createMutation.mutate();
   }
 
@@ -120,8 +135,8 @@ function CategorySection() {
       <h2 className="mb-3 text-lg font-semibold text-gray-900">Danh mục</h2>
       {error && <ErrorMessage message={error} />}
       <form onSubmit={handleSubmit} className="mb-4 flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-4">
-        <Input label="Tên" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-        <Input label="Slug" required value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} />
+        <Input label="Tên" required maxLength={150} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} error={fieldErrors.name} />
+        <Input label="Slug" required maxLength={180} value={form.slug} onChange={(e) => setForm({ ...form, slug: e.target.value })} error={fieldErrors.slug} />
         <div className="flex flex-col gap-1">
           <label className="text-sm font-medium text-gray-700">Danh mục cha (tùy chọn)</label>
           <select

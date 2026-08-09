@@ -153,7 +153,11 @@ export function ProductDetailPage() {
               min={1}
               max={selectedVariant?.stockQuantity ?? 1}
               value={quantity}
-              onChange={(e) => setQuantity(Math.max(1, Number(e.target.value)))}
+              onChange={(e) => {
+                const q = Number(e.target.value);
+                const max = selectedVariant?.stockQuantity ?? 1;
+                setQuantity(Number.isNaN(q) ? 1 : Math.min(Math.max(1, q), max));
+              }}
               className="w-20 rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
             />
           </div>

@@ -5,6 +5,14 @@ import { adminProductsApi } from '../../api/admin';
 import { catalogApi } from '../../api/catalog';
 import { mediaApi } from '../../api/media';
 import { extractErrorMessage } from '../../api/client';
+import {
+  validateMaxLength,
+  validateNonNegative,
+  validateOptionalNonNegative,
+  validateRequired,
+  validateSlug,
+  hasErrors,
+} from '../../utils/validation';
 import type { AdminProductRequest, AdminVariantRequest, ProductStatus, ProductVariantResponse } from '../../types/api';
 import { Spinner } from '../../components/ui/Spinner';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
@@ -38,6 +46,7 @@ export function AdminProductFormPage() {
   });
 
   const [form, setForm] = useState<AdminProductRequest>(EMPTY_PRODUCT);
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof AdminProductRequest, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -80,9 +89,23 @@ export function AdminProductFormPage() {
     onError: (err) => setError(extractErrorMessage(err)),
   });
 
+  function validate() {
+    const errors: Partial<Record<keyof AdminProductRequest, string>> = {
+      name: validateRequired(form.name, 'Tên sản phẩm') || validateMaxLength(form.name, 255, 'Tên sản phẩm'),
+      slug: validateSlug(form.slug, 280),
+      brandId: !form.brandId ? 'Vui lòng chọn thương hiệu' : undefined,
+      categoryId: !form.categoryId ? 'Vui lòng chọn danh mục' : undefined,
+      basePrice: validateNonNegative(form.basePrice, 'Giá gốc'),
+      salePrice: validateOptionalNonNegative(form.salePrice, 'Giá khuyến mãi'),
+    };
+    setFieldErrors(errors);
+    return !hasErrors(errors);
+  }
+
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!validate()) return;
     if (isCreate) createMutation.mutate();
     else updateMutation.mutate();
   }
@@ -105,8 +128,8 @@ export function AdminProductFormPage() {
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-5">
         <div className="grid grid-cols-2 gap-4">
-          <Input label="Tên sản phẩm" required value={form.name} onChange={(e) => update('name', e.target.value)} />
-          <Input label="Slug" required value={form.slug} onChange={(e) => update('slug', e.target.value)} />
+          <Input label="Tên sản phẩm" required maxLength={255} value={form.name} onChange={(e) => update('name', e.target.value)} error={fieldErrors.name} />
+          <Input label="Slug" required maxLength={280} value={form.slug} onChange={(e) => update('slug', e.target.value)} error={fieldErrors.slug} />
         </div>
         <div>
           <label className="mb-1 block text-sm font-medium text-gray-700">Mô tả</label>
@@ -124,7 +147,7 @@ export function AdminProductFormPage() {
               required
               value={form.brandId || ''}
               onChange={(e) => update('brandId', Number(e.target.value))}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className={`rounded-lg border px-3 py-2 text-sm ${fieldErrors.brandId ? 'border-red-400' : 'border-gray-300'}`}
             >
               <option value="" disabled>
                 — Chọn thương hiệu —
@@ -135,6 +158,7 @@ export function AdminProductFormPage() {
                 </option>
               ))}
             </select>
+            {fieldErrors.brandId && <p className="text-xs text-red-600">{fieldErrors.brandId}</p>}
           </div>
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-gray-700">Danh mục</label>
@@ -142,7 +166,7 @@ export function AdminProductFormPage() {
               required
               value={form.categoryId || ''}
               onChange={(e) => update('categoryId', Number(e.target.value))}
-              className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+              className={`rounded-lg border px-3 py-2 text-sm ${fieldErrors.categoryId ? 'border-red-400' : 'border-gray-300'}`}
             >
               <option value="" disabled>
                 — Chọn danh mục —
@@ -153,6 +177,7 @@ export function AdminProductFormPage() {
                 </option>
               ))}
             </select>
+            {fieldErrors.categoryId && <p className="text-xs text-red-600">{fieldErrors.categoryId}</p>}
           </div>
         </div>
         <div className="grid grid-cols-3 gap-4">
@@ -163,6 +188,7 @@ export function AdminProductFormPage() {
             min={0}
             value={form.basePrice}
             onChange={(e) => update('basePrice', Number(e.target.value))}
+            error={fieldErrors.basePrice}
           />
           <Input
             label="Giá khuyến mãi (đ, tùy chọn)"
@@ -170,6 +196,7 @@ export function AdminProductFormPage() {
             min={0}
             value={form.salePrice ?? ''}
             onChange={(e) => update('salePrice', e.target.value ? Number(e.target.value) : null)}
+            error={fieldErrors.salePrice}
           />
           <div className="flex flex-col gap-1">
             <label className="text-sm font-medium text-gray-700">Trạng thái</label>
@@ -212,6 +239,7 @@ export function AdminProductFormPage() {
 function VariantSection({ productId, variants }: { productId: number; variants: ProductVariantResponse[] }) {
   const queryClient = useQueryClient();
   const [form, setForm] = useState<AdminVariantRequest>({ sku: '', variantName: '', priceOverride: null, stockQuantity: 0 });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof AdminVariantRequest, string>>>({});
   const [error, setError] = useState<string | null>(null);
 
   const invalidate = () => queryClient.invalidateQueries({ queryKey: ['admin', 'product', productId] });
@@ -225,6 +253,17 @@ function VariantSection({ productId, variants }: { productId: number; variants: 
     },
     onError: (err) => setError(extractErrorMessage(err)),
   });
+
+  function validate() {
+    const errors: Partial<Record<keyof AdminVariantRequest, string>> = {
+      sku: validateRequired(form.sku, 'SKU') || validateMaxLength(form.sku, 80, 'SKU'),
+      variantName: validateRequired(form.variantName, 'Tên biến thể') || validateMaxLength(form.variantName, 150, 'Tên biến thể'),
+      priceOverride: validateOptionalNonNegative(form.priceOverride, 'Giá riêng'),
+      stockQuantity: validateNonNegative(form.stockQuantity, 'Tồn kho'),
+    };
+    setFieldErrors(errors);
+    return !hasErrors(errors);
+  }
 
   const deleteMutation = useMutation({
     mutationFn: (variantId: number) => adminProductsApi.deleteVariant(productId, variantId),
@@ -253,16 +292,19 @@ function VariantSection({ productId, variants }: { productId: number; variants: 
         onSubmit={(e) => {
           e.preventDefault();
           setError(null);
+          if (!validate()) return;
           addMutation.mutate();
         }}
         className="flex flex-wrap items-end gap-3"
       >
-        <Input label="SKU" required value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+        <Input label="SKU" required maxLength={80} value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} error={fieldErrors.sku} />
         <Input
           label="Tên biến thể"
           required
+          maxLength={150}
           value={form.variantName}
           onChange={(e) => setForm({ ...form, variantName: e.target.value })}
+          error={fieldErrors.variantName}
         />
         <Input
           label="Tồn kho ban đầu"
@@ -270,6 +312,7 @@ function VariantSection({ productId, variants }: { productId: number; variants: 
           min={0}
           value={form.stockQuantity}
           onChange={(e) => setForm({ ...form, stockQuantity: Number(e.target.value) })}
+          error={fieldErrors.stockQuantity}
         />
         <Button type="submit" loading={addMutation.isPending}>
           Thêm biến thể

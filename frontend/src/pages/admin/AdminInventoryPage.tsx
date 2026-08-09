@@ -30,10 +30,22 @@ export function AdminInventoryPage() {
     onError: (err) => setError(extractErrorMessage(err)),
   });
 
-  function submitDelta(variantId: number) {
+  function submitDelta(variantId: number, currentStock: number) {
     const raw = deltaInputs[variantId];
     const delta = Number(raw);
-    if (!raw || Number.isNaN(delta) || delta === 0) return;
+    if (!raw?.trim() || Number.isNaN(delta) || !Number.isInteger(delta)) {
+      setError('Số điều chỉnh phải là số nguyên (VD: +50 hoặc -3).');
+      return;
+    }
+    if (delta === 0) {
+      setError('Số điều chỉnh phải khác 0.');
+      return;
+    }
+    if (currentStock + delta < 0) {
+      setError(`Không thể trừ quá tồn kho hiện có (${currentStock}).`);
+      return;
+    }
+    setError(null);
     adjustMutation.mutate({ variantId, delta });
     setDeltaInputs((prev) => ({ ...prev, [variantId]: '' }));
   }
@@ -106,7 +118,7 @@ export function AdminInventoryPage() {
                         />
                         <button
                           className="rounded-lg bg-brand-600 px-3 py-1 text-white hover:bg-brand-700"
-                          onClick={() => submitDelta(item.variantId)}
+                          onClick={() => submitDelta(item.variantId, item.stockQuantity)}
                         >
                           Áp dụng
                         </button>

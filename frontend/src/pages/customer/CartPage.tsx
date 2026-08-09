@@ -75,7 +75,12 @@ export function CartPage() {
                     value={item.quantity}
                     onChange={(e) => {
                       const q = Number(e.target.value);
-                      if (q >= 0) updateMutation.mutate({ itemId: item.id, quantity: q });
+                      if (!Number.isNaN(q) && q >= 0 && q <= item.stockQuantity) {
+                        setItemError(null);
+                        updateMutation.mutate({ itemId: item.id, quantity: q });
+                      } else if (q > item.stockQuantity) {
+                        setItemError(`Chỉ còn ${item.stockQuantity} sản phẩm trong kho.`);
+                      }
                     }}
                     className="w-20 rounded-lg border border-gray-300 px-2 py-1 text-sm"
                   />

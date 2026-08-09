@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { extractErrorMessage } from '../../api/client';
+import { validateEmail, validateMaxLength, validatePassword, validatePhone, validateRequired, hasErrors } from '../../utils/validation';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
@@ -11,6 +12,7 @@ export function RegisterPage() {
   const navigate = useNavigate();
 
   const [form, setForm] = useState({ email: '', password: '', fullName: '', phone: '' });
+  const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof typeof form, string>>>({});
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -18,9 +20,21 @@ export function RegisterPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   }
 
+  function validate() {
+    const errors: Partial<Record<keyof typeof form, string>> = {
+      fullName: validateRequired(form.fullName, 'Họ tên') || validateMaxLength(form.fullName, 150, 'Họ tên'),
+      email: validateEmail(form.email),
+      password: validatePassword(form.password),
+      phone: validatePhone(form.phone, false),
+    };
+    setFieldErrors(errors);
+    return !hasErrors(errors);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    if (!validate()) return;
     setLoading(true);
     try {
       await register({
@@ -46,8 +60,10 @@ export function RegisterPage() {
           id="fullName"
           label="Họ tên"
           required
+          maxLength={150}
           value={form.fullName}
           onChange={(e) => update('fullName', e.target.value)}
+          error={fieldErrors.fullName}
         />
         <Input
           id="email"
@@ -57,12 +73,14 @@ export function RegisterPage() {
           value={form.email}
           onChange={(e) => update('email', e.target.value)}
           autoComplete="username"
+          error={fieldErrors.email}
         />
         <Input
           id="phone"
           label="Số điện thoại (tùy chọn)"
           value={form.phone}
           onChange={(e) => update('phone', e.target.value)}
+          error={fieldErrors.phone}
         />
         <Input
           id="password"
@@ -73,6 +91,7 @@ export function RegisterPage() {
           value={form.password}
           onChange={(e) => update('password', e.target.value)}
           autoComplete="new-password"
+          error={fieldErrors.password}
         />
         <Button type="submit" loading={loading} className="w-full">
           Đăng ký
