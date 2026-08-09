@@ -115,11 +115,13 @@ khó theo dõi), chủ động đề xuất với người dùng: cập nhật
 ## 10. Không giả định những thứ chưa có trong codebase
 
 - Không viết code gọi tới 1 class/method chưa tồn tại rồi mới tạo nó — kiểm tra tồn tại trước.
-- Không giả định frontend đã có (repo này KHÔNG chứa frontend).
-- Không giả định AI Service/Vector DB đã chạy (Phase 4 CHƯA bắt đầu — xem CURRENT_STATE.md).
+- Frontend nằm ở `frontend/` (Vite + React + TS + Tailwind, ADR-019) — codebase riêng, npm/Vite
+  của nó, KHÔNG dùng chung tooling với backend Maven. Trước khi sửa, đọc code thật trong
+  `frontend/src/`, đừng đoán cấu trúc.
+- Không giả định AI Service Python/Vector DB đã chạy (chỉ có gateway `ai/` phía backend, AI
+  Service thật CHƯA tồn tại — xem CURRENT_STATE.md).
 - Không giả định Redis đang được dùng cho cache/session (chỉ có connection config, không có code
   dùng thật).
-- Không giả định có admin panel, upload ảnh, hay review system (Phase 3 CHƯA bắt đầu).
 - Khi không chắc 1 thứ đã tồn tại hay chưa, **đọc code thật hoặc grep**, đừng đoán từ tên file/
   package có vẻ hợp lý.
 

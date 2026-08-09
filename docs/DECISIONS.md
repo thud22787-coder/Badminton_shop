@@ -306,3 +306,27 @@
 - **Note:** Streaming SSE (API.md từng ghi là "khuyến nghị") **không làm ở đợt này** — trả một lần
   cho đơn giản và giữ đúng envelope `ApiResponse`. Muốn streaming thì cần ADR mới vì SSE không bọc
   được trong envelope.
+
+---
+
+### ADR-019
+- **Date:** 2026-08-09
+- **Decision:** Frontend (React) đặt trong **thư mục con `frontend/` của cùng repo
+  `Badminton_shop`** (monorepo), KHÔNG phải repo riêng như PROJECT_CONTEXT.md/ARCHITECTURE.md
+  ghi trước đó. Stack: **Vite + React + TypeScript + Tailwind CSS**, gọi backend qua REST
+  (`axios` + `@tanstack/react-query`), không dùng SSR (Next.js) vì chưa cần SEO phức tạp ở giai
+  đoạn này. Phạm vi: cả trang khách hàng (đăng ký/đăng nhập, catalog, giỏ hàng, checkout, hồ sơ,
+  đơn hàng) lẫn trang quản trị (dashboard, CRUD sản phẩm, đơn hàng, tồn kho, user, kiểm duyệt
+  review) — khớp `PHASE3_SCOPE.md` đã cài đặt ở backend.
+- **Reason:** Người dùng quyết định trực tiếp khi được hỏi (AskUserQuestion, 2026-08-09) — một
+  người vận hành cả 2 phần thì monorepo giảm ma sát (không phải đồng bộ 2 repo, 2 lần commit).
+- **Alternatives:**
+  - Repo riêng (`Badminton_shop_frontend`) — đây là kế hoạch ban đầu ghi trong
+    PROJECT_CONTEXT.md, bị thay bằng monorepo theo lựa chọn thực tế của người dùng.
+  - Next.js (SSR) — bác vì chưa cần SEO cho giai đoạn xem thử tính năng; có thể đổi sau bằng
+    ADR mới nếu cần SEO cho trang sản phẩm.
+- **Status:** Accepted
+- **Note:** `frontend/` là **codebase độc lập** (package.json, node_modules, build pipeline
+  riêng) — không ảnh hưởng tới `pom.xml`/Maven của backend. `.gitignore` phải thêm
+  `frontend/node_modules/`, `frontend/dist/`. CLAUDE.md mục "Không giả định frontend đã có" cần
+  cập nhật lại vì giờ đã có frontend trong repo.

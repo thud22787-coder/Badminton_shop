@@ -5,11 +5,13 @@
 ## Project Overview
 
 **Badminton Shop** là website thương mại điện tử bán vợt cầu lông. Backend là Spring Boot
-REST API; frontend React nằm ở repo riêng (chưa bắt đầu tại thời điểm viết tài liệu này).
+REST API; frontend là **React (Vite + TypeScript + Tailwind CSS) trong thư mục con `frontend/`
+của cùng repo này** — xem ADR-019 (2026-08-09, thay cho kế hoạch "repo riêng" ban đầu).
 Giai đoạn sau sẽ tích hợp chatbot AI tư vấn chọn vợt dựa trên kỹ thuật RAG (Retrieval-Augmented
 Generation).
 
-Repo hiện tại (`Badminton_shop`) chỉ chứa **backend**. Không có code frontend trong repo này.
+Repo `Badminton_shop` chứa **cả backend (`src/`, Maven) lẫn frontend (`frontend/`, npm)** —
+hai codebase độc lập, build pipeline riêng, nhưng chung 1 repo Git (monorepo).
 
 ## Business Goals
 

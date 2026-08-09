@@ -3,11 +3,14 @@
 > **File này PHẢI được cập nhật sau mỗi task lớn** (xong 1 module, fix 1 bug đáng kể, hoàn thành
 > 1 phase). Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
 >
-> Cập nhật lần cuối: **2026-08-09** — **Module `ai/` (gateway chat, Phase 4) đã code xong** —
-> xem "Phase 4 — AI Chatbot Gateway" bên dưới. AI Service Python vẫn CHƯA tồn tại; gọi
+> Cập nhật lần cuối: **2026-08-09** — **Frontend (React) khởi tạo trong `frontend/`** — xem
+> "Frontend — khởi tạo" bên dưới. Đủ trang khách hàng + admin để xem thử toàn bộ chức năng
+> BACKEND đã có (trừ chatbot — chưa tích hợp AI Service thật ở frontend).
+> Cùng ngày, trước đó: **Module `ai/`** (gateway chat, Phase 4) đã code xong phía backend — xem
+> "Phase 4 — AI Chatbot Gateway". AI Service Python vẫn CHƯA tồn tại; gọi
 > `POST /chat/sessions/{id}/messages` khi chưa có AI Service trả `503 SERVICE_UNAVAILABLE`
 > (đã verify bằng service giả).
-> Cùng ngày, trước đó: **HOÀN THÀNH PHASE 3** (`review/`, `media/`, `admin/`) + toàn bộ "Đợt 2"
+> Trước đó nữa cùng ngày: **HOÀN THÀNH PHASE 3** (`review/`, `media/`, `admin/`) + toàn bộ "Đợt 2"
 > fix từ đợt review code + bộ test tự động đầu tiên của repo (20 test) — tất cả đã verify chạy
 > thật qua Docker + curl. Trước đó nữa: chốt phạm vi Phase 3 (ADR-014, ADR-015) rồi review code
 > Phase 1+2 và sửa 9 bug (xem "Fixes 2026-08-09").
@@ -152,17 +155,55 @@ không vector search.
 - Vector DB Qdrant — đã chốt lựa chọn (ADR-017) nhưng chưa triển khai, không ảnh hưởng gateway.
 - Streaming SSE — API.md từng đề xuất, **không làm** ở đợt này (xem note cuối ADR-018).
 
+### Frontend — khởi tạo (2026-08-09, trong `dev`, chưa tách branch riêng)
+
+**ADR-019**: frontend đặt trong `frontend/` (monorepo), KHÔNG phải repo riêng như kế hoạch ban
+đầu — người dùng quyết định trực tiếp. Stack: **Vite + React 19 + TypeScript + Tailwind CSS**,
+gọi backend qua `axios` + `@tanstack/react-query`. `react-router-dom@7` (nâng từ v6 lúc cài đặt
+vì v6 dính 2 CVE mức trung bình — xem log cài đặt, không phải quyết định kiến trúc).
+
+**Hạ tầng:** `src/types/api.ts` (type khớp 1-1 mọi DTO backend), `src/api/*.ts` (1 file/domain,
+theo đúng package-by-feature của backend), `AuthContext` (JWT trong localStorage, tự refresh
+token qua interceptor khi access token hết hạn, đăng xuất khi refresh cũng hỏng), route guard
+theo role (`ProtectedRoute`/`StaffRoute`/`AdminRoute`, khớp ma trận ADR-015).
+
+**Trang khách hàng:** đăng ký/đăng nhập, trang chủ, danh sách sản phẩm (lọc thương hiệu/danh
+mục/tìm kiếm/sắp xếp/phân trang qua URL params), chi tiết sản phẩm (chọn biến thể, thêm giỏ
+hàng, xem/viết/xóa đánh giá), giỏ hàng, checkout (chọn địa chỉ + COD/VNPay), lịch sử đơn hàng +
+chi tiết + hủy đơn, hồ sơ + sổ địa chỉ.
+
+**Trang admin:** đơn hàng (lọc + đổi trạng thái theo đúng state machine backend + cảnh báo khi
+chuyển REFUNDED không tự hoàn tiền VNPay), tồn kho (điều chỉnh delta), sản phẩm (CRUD + biến
+thể + thuộc tính key-value + upload/quản lý ảnh), thương hiệu/danh mục, user (đổi role/khóa,
+tự bảo vệ không cho tự khóa/tự hạ quyền mình ở UI), dashboard. Kiểm duyệt review làm ngay trên
+trang chi tiết sản phẩm (backend không có API "danh sách mọi review" cho admin).
+
+**Đã verify:** `tsc -b` sạch, `vite build` thành công (396KB, gzip 118KB), CORS preflight đúng
+(`Access-Control-Allow-Origin: http://localhost:5173`), toàn bộ trang phức tạp qua Vite transform
+không lỗi (200), luồng đăng ký/đăng nhập qua API thật thành công.
+
+**Bug tìm và sửa khi verify (không lộ lúc build):** `mediaApi.upload()` set thủ công header
+`Content-Type: multipart/form-data` — thiếu tham số `boundary` nên bị hỏng, phải để
+axios/trình duyệt tự set khi thấy body là `FormData`. Verify bằng script Node dùng đúng thư viện
+`form-data` (mô phỏng hành vi `FormData` trình duyệt) — trước khi sửa: lỗi ngầm không có trong
+log rõ ràng; sau khi sửa: upload thành công, trả về `key`/`url` đúng.
+
+**Giới hạn đã biết của lượt verify này:** môi trường không có công cụ trình duyệt/screenshot —
+đã verify build, type-check, CORS, và một số luồng API qua curl/Node, nhưng **chưa click qua
+giao diện thật trong trình duyệt**. Người dùng cần tự mở `http://localhost:5173` để xác nhận UI/UX.
+
 ## In Progress
 
 - Không có task nào đang dang dở trong code tại thời điểm viết tài liệu này.
-- Vừa hoàn thành: **Phase 4 gateway** — xem mục "Phase 4 — AI Chatbot Gateway" ở trên.
+- Vừa hoàn thành: **Frontend khởi tạo** — xem mục ngay trên.
 
 ## Not Started
 
+- **Tích hợp chatbot vào frontend**: UI widget chat chưa code — người dùng yêu cầu xem thử các
+  chức năng khác trước. Backend gateway (`ai/`) đã sẵn sàng (xem Phase 4 ở trên).
 - **AI Service (Python/FastAPI + RAG)**: chưa có repo, chưa embedding, chưa vector DB. Vector DB
   đã chốt là Qdrant (ADR-017) nhưng chưa cài đặt gì.
-- **Frontend React**: chưa bắt đầu, không nằm trong repo này.
-- Merge 2 nhánh hiện tại vào `main` (chưa được yêu cầu/xác nhận).
+- Merge nhánh `dev` (đã gộp phase-1..4) vào `main` (chưa được yêu cầu/xác nhận).
 - Redis: có cấu hình connection nhưng chưa dùng cho bất kỳ mục đích gì (cache, session, giỏ hàng).
 - Job tự động hủy đơn `PENDING` quá hạn chưa thanh toán.
 - Test VNPay với tài khoản sandbox thật (hiện chỉ verify thuật toán ký độc lập bằng `openssl`,
@@ -219,19 +260,20 @@ Chưa có test tự động nào trong repo (`src/test` không tồn tại).
 
 ## Next Tasks (đề xuất, chưa xác nhận với người dùng)
 
-1. Merge `phase-1-foundation` + `phase-2-cart-order-payment` + `phase-3-review-media-admin` +
-   `phase-4-ai-gateway` vào `main` (cần xác nhận trước khi làm — hành động ảnh hưởng lịch sử git
+1. **Người dùng tự xem thử frontend** trong trình duyệt (`http://localhost:5173`, backend
+   `docker compose up -d` + `mvn spring-boot:run`) — bước bắt buộc trước khi tích hợp chatbot,
+   theo đúng yêu cầu ban đầu. Báo lại bug/UX cần sửa nếu có.
+2. **Tích hợp chatbot vào frontend** (widget chat) — việc tiếp theo đã nói trước, nhưng cần AI
+   Service chạy được để test thật; nếu chưa có AI Service có thể build UI trước và test với
+   503/service giả như đã làm ở backend.
+3. **Dựng AI Service (Python/FastAPI)** — repo/service riêng theo ADR-006. Cần: Qdrant
+   (ADR-017) + pipeline embedding sản phẩm + gọi Claude API + implement đúng hợp đồng
+   `POST /api/v1/rag/answer` (ADR-018). Gateway phía Spring Boot đã sẵn sàng.
+4. Merge nhánh `dev` (đã gộp phase-1..4) vào `main` (cần xác nhận trước — ảnh hưởng lịch sử git
    chung). `main` hiện vẫn chỉ có `README.md` stub.
-2. **Dựng AI Service (Python/FastAPI)** — repo/service riêng theo ADR-006, chưa bắt đầu. Cần
-   trước khi chat trả lời được thật: Qdrant (ADR-017) + pipeline embedding sản phẩm + gọi Claude
-   API + implement đúng hợp đồng `POST /api/v1/rag/answer` (ADR-018, xem `AiAnswerRequest`/
-   `AiAnswerResponse` trong `ai/client/dto/`). Gateway phía Spring Boot đã sẵn sàng, không cần
-   sửa gì thêm khi AI Service lên.
-3. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất (giá, chữ ký, checkout, IPN).
-   Chưa có test nào cho module `admin/` (state machine đơn hàng, điều chỉnh tồn kho, phân quyền
-   STAFF/ADMIN), `review/` (tính lại rating), hay `ai/` (validate productId, phân quyền lịch sử)
-   — hiện chỉ verify thủ công bằng curl.
-4. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
+5. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất phía backend (giá, chữ ký, checkout,
+   IPN). Chưa có test nào cho `admin/`, `review/`, `ai/`, hay bất kỳ phần frontend nào.
+6. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
    review — cả ba đều cần migration V9 và đang nằm ngoài phạm vi đã chốt.
 
 **Quan trọng:** Không tự ý chọn giữa các hướng trên — hỏi người dùng trước khi bắt đầu task lớn
