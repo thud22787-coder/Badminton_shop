@@ -7,6 +7,7 @@ import { formatCurrency } from '../../utils/format';
 import { Spinner } from '../../components/ui/Spinner';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
 import { Button } from '../../components/ui/Button';
+import { ProductImage } from '../../components/ProductImage';
 import { useState } from 'react';
 
 export function CartPage() {
@@ -55,11 +56,7 @@ export function CartPage() {
           {cart.items.map((item) => (
             <div key={item.id} className="flex gap-4 rounded-xl border border-gray-200 bg-white p-4">
               <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-gray-100">
-                {item.image ? (
-                  <img src={item.image} alt={item.productName} className="h-full w-full object-cover" />
-                ) : (
-                  <div className="flex h-full items-center justify-center text-2xl text-gray-300">🏸</div>
-                )}
+                <ProductImage src={item.image} alt={item.productName} />
               </div>
               <div className="flex flex-1 flex-col justify-between">
                 <div>

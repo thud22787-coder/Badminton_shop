@@ -38,7 +38,7 @@ do — không tự sửa rồi báo cáo sau.
 
 - Schema chỉ đổi qua **Flyway migration mới** (`V{n}__ten_migration.sql`, `n` = số tiếp theo sau
   migration mới nhất trong `src/main/resources/db/migration/`).
-- **KHÔNG BAO GIỜ sửa migration đã tồn tại** (V1–V8 tại thời điểm viết file này), kể cả để sửa lỗi
+- **KHÔNG BAO GIỜ sửa migration đã tồn tại** (V1–V9 tại thời điểm viết file này), kể cả để sửa lỗi
   chính tả — luôn tạo migration mới.
 - `ddl-auto=validate` phải giữ nguyên — không đổi sang `update`/`create` để "tiện" trong lúc dev.
 - Trước khi thêm cột/bảng mới, đọc [docs/DATABASE.md](docs/DATABASE.md) để chắc chắn không trùng

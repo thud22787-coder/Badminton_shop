@@ -35,6 +35,7 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final ProductMapper productMapper;
+    private final CategoryService categoryService;
 
     /**
      * readOnly=true giữ Hibernate session mở xuyên suốt method, để productMapper
@@ -54,7 +55,10 @@ public class ProductService {
             spec = spec.and(ProductSpecifications.hasBrandSlug(brandSlug));
         }
         if (categorySlug != null && !categorySlug.isBlank()) {
-            spec = spec.and(ProductSpecifications.hasCategorySlug(categorySlug));
+            // Gồm cả danh mục con: chọn ngành hàng gốc ("Giày cầu lông") phải ra sản phẩm nằm
+            // ở danh mục lá ("Giày nam"/"Giày nữ"), vì sản phẩm không bao giờ gán vào node gốc.
+            List<Long> categoryIds = categoryService.collectCategoryIdsIncludingDescendants(categorySlug.trim());
+            spec = spec.and(ProductSpecifications.hasCategoryIdIn(categoryIds));
         }
         if (priceMin != null) {
             spec = spec.and(ProductSpecifications.priceGreaterThanOrEqual(priceMin));

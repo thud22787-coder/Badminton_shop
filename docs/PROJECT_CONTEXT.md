@@ -4,7 +4,9 @@
 
 ## Project Overview
 
-**Badminton Shop** là website thương mại điện tử bán vợt cầu lông. Backend là Spring Boot
+**Badminton Shop** là website thương mại điện tử bán **đồ cầu lông nói chung**: vợt, giày, quả
+cầu, túi & balo, phụ kiện (cước, quấn cán, bảo hộ) và trang phục — xem ADR-020 (2026-08-09, mở
+rộng từ phạm vi ban đầu "chỉ bán vợt"). Backend là Spring Boot
 REST API; frontend là **React (Vite + TypeScript + Tailwind CSS) trong thư mục con `frontend/`
 của cùng repo này** — xem ADR-019 (2026-08-09, thay cho kế hoạch "repo riêng" ban đầu).
 Giai đoạn sau sẽ tích hợp chatbot AI tư vấn chọn vợt dựa trên kỹ thuật RAG (Retrieval-Augmented
@@ -15,7 +17,10 @@ hai codebase độc lập, build pipeline riêng, nhưng chung 1 repo Git (monor
 
 ## Business Goals
 
-- Bán vợt cầu lông trực tuyến: duyệt sản phẩm, lọc theo thông số kỹ thuật, đặt hàng, thanh toán.
+- Bán đồ cầu lông trực tuyến: duyệt sản phẩm theo ngành hàng, lọc theo thông số kỹ thuật và
+  khoảng giá, đặt hàng, thanh toán.
+- Bán kèm phụ kiện theo vợt (cước, quấn cán, quả cầu, túi) để tăng giá trị mỗi đơn hàng — lý do
+  chính của việc mở rộng ngành hàng ở ADR-020.
 - Sau khi vận hành ổn định, dùng AI chatbot để tư vấn chọn vợt phù hợp — giảm tỷ lệ khách rời đi
   vì không biết chọn vợt nào, tăng chuyển đổi bằng gợi ý cá nhân hóa theo nhu cầu (trình độ, lối
   chơi, ngân sách).

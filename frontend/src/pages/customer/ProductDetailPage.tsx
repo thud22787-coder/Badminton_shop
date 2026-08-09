@@ -11,6 +11,7 @@ import { Spinner } from '../../components/ui/Spinner';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
 import { Button } from '../../components/ui/Button';
 import { RatingStars } from '../../components/ui/RatingStars';
+import { ProductImage } from '../../components/ProductImage';
 import { ReviewSection } from '../../components/ReviewSection';
 
 export function ProductDetailPage() {
@@ -73,11 +74,7 @@ export function ProductDetailPage() {
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div>
           <div className="aspect-square overflow-hidden rounded-xl bg-gray-100">
-            {activeImage ? (
-              <img src={activeImage} alt={product.name} className="h-full w-full object-cover" />
-            ) : (
-              <div className="flex h-full items-center justify-center text-5xl text-gray-300">🏸</div>
-            )}
+            <ProductImage src={activeImage} alt={product.name} />
           </div>
           {product.images.length > 1 && (
             <div className="mt-3 flex gap-2">
@@ -89,7 +86,7 @@ export function ProductDetailPage() {
                     activeImage === img.url ? 'border-brand-600' : 'border-transparent'
                   }`}
                 >
-                  <img src={img.url} alt="" className="h-full w-full object-cover" />
+                  <ProductImage src={img.url} alt="" />
                 </button>
               ))}
             </div>

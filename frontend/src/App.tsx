@@ -1,4 +1,4 @@
-import { Routes, Route } from 'react-router-dom';
+import { Routes, Route, Link } from 'react-router-dom';
 import { CustomerLayout } from './components/layout/CustomerLayout';
 import { AdminLayout } from './components/layout/AdminLayout';
 import { ProtectedRoute, StaffRoute, AdminRoute } from './components/ProtectedRoute';
@@ -13,6 +13,7 @@ import { CheckoutPage } from './pages/customer/CheckoutPage';
 import { OrdersPage } from './pages/customer/OrdersPage';
 import { OrderDetailPage } from './pages/customer/OrderDetailPage';
 import { ProfilePage } from './pages/customer/ProfilePage';
+import { AboutPage, PolicyPage, ContactPage } from './pages/customer/InfoPages';
 
 import { AdminOrdersPage } from './pages/admin/AdminOrdersPage';
 import { AdminOrderDetailPage } from './pages/admin/AdminOrderDetailPage';
@@ -28,6 +29,15 @@ function NotFoundPage() {
     <div className="py-20 text-center">
       <p className="text-4xl">🏸</p>
       <h1 className="mt-4 text-xl font-bold text-gray-900">Không tìm thấy trang</h1>
+      <p className="mt-2 text-sm text-gray-500">
+        Đường dẫn bạn truy cập không tồn tại hoặc đã được thay đổi.
+      </p>
+      <Link
+        to="/products"
+        className="mt-6 inline-block rounded-lg bg-brand-600 px-5 py-2 text-sm font-medium text-white hover:bg-brand-700"
+      >
+        Xem sản phẩm
+      </Link>
     </div>
   );
 }
@@ -43,6 +53,9 @@ export default function App() {
         <Route path="login" element={<LoginPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route path="cart" element={<CartPage />} />
+        <Route path="gioi-thieu" element={<AboutPage />} />
+        <Route path="chinh-sach" element={<PolicyPage />} />
+        <Route path="lien-he" element={<ContactPage />} />
 
         <Route element={<ProtectedRoute />}>
           <Route path="checkout" element={<CheckoutPage />} />
@@ -50,6 +63,9 @@ export default function App() {
           <Route path="orders/:orderCode" element={<OrderDetailPage />} />
           <Route path="profile" element={<ProfilePage />} />
         </Route>
+
+        {/* 404 nằm TRONG layout để khách vẫn có header/footer mà đi tiếp, thay vì trang trắng */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
 
       {/* Quản trị — 🔐 STAFF+ADMIN cho đơn hàng/tồn kho, chỉ ADMIN cho phần còn lại (ADR-015).
@@ -72,8 +88,6 @@ export default function App() {
           </Route>
         </Route>
       </Route>
-
-      <Route path="*" element={<NotFoundPage />} />
     </Routes>
   );
 }

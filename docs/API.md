@@ -143,7 +143,7 @@ Query params:
 |-------|-------|-------|
 | `q` | `nanoflare` | tìm theo tên/mô tả (fulltext) |
 | `brand` | `yonex` | lọc theo slug thương hiệu |
-| `category` | `vot-tan-cong` | lọc theo slug danh mục |
+| `category` | `vot-tan-cong` | lọc theo slug danh mục, **gồm cả danh mục con cháu** — `?category=giay-cau-long` trả cả giày nam lẫn giày nữ (ADR-020). Slug không tồn tại → 0 kết quả (không phải bỏ qua bộ lọc). |
 | `attr` | `weight:4U,balance:head-heavy` | lọc theo thuộc tính |
 | `priceMin` `priceMax` | `500000` `2000000` | khoảng giá |
 | `sort` | `salePrice,asc` \| `ratingAvg,desc` | sắp xếp |

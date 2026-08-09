@@ -8,6 +8,7 @@ import jakarta.persistence.criteria.Subquery;
 import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
+import java.util.Collection;
 
 /**
  * Bộ điều kiện lọc động cho /api/v1/products, khớp query params trong docs/API.md
@@ -34,8 +35,15 @@ public final class ProductSpecifications {
         return (root, query, cb) -> cb.equal(root.join("brand").get("slug"), brandSlug);
     }
 
-    public static Specification<Product> hasCategorySlug(String categorySlug) {
-        return (root, query, cb) -> cb.equal(root.join("category").get("slug"), categorySlug);
+    /**
+     * Lọc theo danh mục, TÍNH CẢ danh mục con cháu.
+     * <p>
+     * Sản phẩm luôn được gán vào danh mục lá (vd: "Giày nam"), nên nếu chỉ so khớp đúng slug
+     * thì chọn danh mục gốc ("Giày cầu lông") sẽ ra 0 kết quả — không phải điều khách hàng
+     * mong đợi khi bấm vào một ngành hàng. Danh sách id đã được CategoryService khai triển sẵn.
+     */
+    public static Specification<Product> hasCategoryIdIn(Collection<Long> categoryIds) {
+        return (root, query, cb) -> root.join("category").get("id").in(categoryIds);
     }
 
     public static Specification<Product> priceGreaterThanOrEqual(BigDecimal min) {

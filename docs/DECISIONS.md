@@ -330,3 +330,30 @@
   riêng) — không ảnh hưởng tới `pom.xml`/Maven của backend. `.gitignore` phải thêm
   `frontend/node_modules/`, `frontend/dist/`. CLAUDE.md mục "Không giả định frontend đã có" cần
   cập nhật lại vì giờ đã có frontend trong repo.
+
+---
+
+### ADR-020
+- **Date:** 2026-08-09
+- **Decision:** Mở rộng phạm vi kinh doanh từ **"chỉ bán vợt cầu lông"** sang **shop cầu lông
+  đầy đủ**: thêm 5 ngành hàng gốc (Giày cầu lông, Quả cầu lông, Túi & Balo, Phụ kiện, Trang phục)
+  với 17 danh mục con, 3 thương hiệu mới (Kumpoo, Kawasaki, LP Support) và 24 sản phẩm phụ kiện
+  (migration `V9__seed_accessories_catalog.sql`). Kèm theo: bộ lọc `category` phía backend đổi từ
+  so khớp slug chính xác sang **bao gồm cả danh mục con cháu**.
+- **Reason:** Người dùng yêu cầu hoàn thiện trang web "như 1 trang web chính thức" trước khi tích
+  hợp chatbot. Một shop cầu lông thật không thể chỉ bán vợt — khách mua vợt gần như luôn mua kèm
+  cước, quấn cán, quả cầu. Mở rộng ngành hàng cũng làm giàu dữ liệu cho RAG ở Phase 4 (chatbot tư
+  vấn được cả "mua giày gì", "cầu nào bền", không chỉ tư vấn vợt).
+- **Alternatives:**
+  - Giữ nguyên chỉ bán vợt, chỉ làm đẹp giao diện — bác vì trang chủ có mỗi 9 cây vợt thì không
+    thể trông như shop thật, và bộ lọc danh mục sẽ mãi chỉ có 1 nhánh.
+  - Thêm sản phẩm qua trang admin thay vì migration — bác vì dữ liệu nền của shop cần
+    reproducible: người khác clone repo phải có ngay catalog đầy đủ, không phải nhập tay 24 lần.
+  - Giữ bộ lọc `category` khớp chính xác, bắt frontend tự khai triển danh mục con thành nhiều
+    query — bác vì logic cây danh mục thuộc về server (frontend sẽ phải gọi N request), và
+    "bấm vào ngành hàng thấy toàn bộ sản phẩm trong đó" là hành vi thương mại điện tử tiêu chuẩn.
+- **Status:** Accepted
+- **Note:** Thay đổi bộ lọc `category` là **breaking change về hành vi** (không phải về hợp đồng
+  API): cùng 1 request `?category=vot-cau-long` trước trả 0 sản phẩm, giờ trả 9. Đây là sửa lỗi —
+  hành vi cũ khiến bộ lọc danh mục gốc luôn rỗng. Sản phẩm vẫn phải gán vào **danh mục lá**;
+  không gán sản phẩm trực tiếp vào danh mục gốc.

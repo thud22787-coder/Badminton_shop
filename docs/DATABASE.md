@@ -1,14 +1,14 @@
 # DATABASE.md
 
 > Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc. Nguồn sự thật duy nhất cho
-> schema là các file Flyway tại `src/main/resources/db/migration/V1..V8`, KHÔNG phải file này —
+> schema là các file Flyway tại `src/main/resources/db/migration/V1..V9`, KHÔNG phải file này —
 > nếu tài liệu này và migration lệch nhau, migration luôn đúng, hãy cập nhật lại tài liệu.
 
 ## Nguyên tắc bắt buộc
 
 - **`ddl-auto: validate`** — Hibernate không tự sinh/sửa schema, chỉ kiểm tra entity khớp DB.
-- **Mọi thay đổi schema PHẢI qua migration mới** (`V9__ten_migration.sql`). **Không sửa file
-  migration đã áp dụng** (V1–V8), kể cả để "sửa lỗi chính tả" — tạo migration mới.
+- **Mọi thay đổi schema PHẢI qua migration mới** (`V10__ten_migration.sql`). **Không sửa file
+  migration đã áp dụng** (V1–V9), kể cả để "sửa lỗi chính tả" — tạo migration mới.
 - Charset `utf8mb4`, engine `InnoDB` cho mọi bảng.
 
 ## Entity List
@@ -178,7 +178,7 @@ erDiagram
 |---|---|---|
 | `users` → `carts` | 1–1 | `carts.user_id` UNIQUE — mỗi user đúng 1 giỏ hàng |
 | `orders` → `payments` | 1–**nhiều** | **KHÔNG** unique `order_id` — quyết định có chủ đích để 1 đơn có nhiều payment attempt (VD: link VNPay cũ hết hạn → tạo attempt mới). Lấy payment "hiện hành" qua `Order.getLatestPayment()` (max theo `createdAt`), không phải join đơn giản. |
-| `categories` → `categories` | tự tham chiếu | `parent_id` NULL = danh mục gốc. `CategoryService.listTree()` dựng cây trong bộ nhớ (không dùng recursive CTE). |
+| `categories` → `categories` | tự tham chiếu | `parent_id` NULL = danh mục gốc. `CategoryService.listTree()` dựng cây trong bộ nhớ (không dùng recursive CTE). **Sản phẩm luôn gán vào danh mục lá**, không gán vào danh mục gốc — bộ lọc `?category=` khai triển gốc ra toàn bộ con cháu qua `CategoryService.collectCategoryIdsIncludingDescendants()` (ADR-020). |
 | `order_items` → `product_variants` | N–1, `ON DELETE RESTRICT` | Không được xóa variant nếu đã có đơn hàng tham chiếu — bảo vệ lịch sử đơn |
 | `cart_items` → `product_variants` | N–1, `ON DELETE CASCADE` | Xóa variant thì xóa luôn cart_items liên quan (chấp nhận được vì giỏ hàng không phải dữ liệu lịch sử) |
 | `orders` → `users` | N–1, `ON DELETE RESTRICT` | Không được xóa user đã có đơn hàng |

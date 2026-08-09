@@ -3,7 +3,10 @@
 > **File này PHẢI được cập nhật sau mỗi task lớn** (xong 1 module, fix 1 bug đáng kể, hoàn thành
 > 1 phase). Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
 >
-> Cập nhật lần cuối: **2026-08-09** — **Frontend (React) khởi tạo trong `frontend/`** — xem
+> Cập nhật lần cuối: **2026-08-09** — **Mở rộng ngành hàng + hoàn thiện giao diện bán hàng**
+> (ADR-020): thêm giày, quả cầu, túi/balo, phụ kiện, trang phục (migration V9) và làm lại
+> trang chủ / trang danh sách / layout khách hàng. Xem "Mở rộng ngành hàng" bên dưới.
+> Trước đó cùng ngày: **Frontend (React) khởi tạo trong `frontend/`** — xem
 > "Frontend — khởi tạo" bên dưới. Đủ trang khách hàng + admin để xem thử toàn bộ chức năng
 > BACKEND đã có (trừ chatbot — chưa tích hợp AI Service thật ở frontend).
 > Cùng ngày, trước đó: **Module `ai/`** (gateway chat, Phase 4) đã code xong phía backend — xem
@@ -192,10 +195,56 @@ log rõ ràng; sau khi sửa: upload thành công, trả về `key`/`url` đúng
 đã verify build, type-check, CORS, và một số luồng API qua curl/Node, nhưng **chưa click qua
 giao diện thật trong trình duyệt**. Người dùng cần tự mở `http://localhost:5173` để xác nhận UI/UX.
 
+### Mở rộng ngành hàng + hoàn thiện giao diện bán hàng (2026-08-09, trong `dev`)
+
+Theo yêu cầu "hoàn thiện trang web như 1 trang web chính thức trước khi tích hợp chatbot".
+Quyết định phạm vi ghi ở **ADR-020**.
+
+**Dữ liệu — `V9__seed_accessories_catalog.sql`** (chỉ thêm dữ liệu, KHÔNG đổi schema):
+- 5 ngành hàng gốc mới + 17 danh mục con: Giày cầu lông (nam/nữ), Quả cầu lông (lông vũ/nhựa),
+  Túi & Balo (balo/túi vợt), Phụ kiện (cước/quấn cán/bảo hộ), Trang phục (áo/quần-váy/tất).
+- 3 thương hiệu mới: Kumpoo, Kawasaki, LP Support (tổng 7 brand).
+- 24 sản phẩm phụ kiện, mỗi sản phẩm có bộ `product_attributes` key-value riêng theo ngành hàng
+  (giày: gender/sole/cushioning; cầu: material/speed/durability; cước: gauge/tension_range;
+  túi: capacity/compartments...) — dữ liệu này là đầu vào cho RAG ở Phase 4.
+- Tổng catalog: **40 sản phẩm ACTIVE**, 24 danh mục.
+
+**Sửa lỗi backend — bộ lọc danh mục (lỗi thật, đã verify):**
+- `ProductSpecifications.hasCategorySlug()` so khớp slug **chính xác**, mà sản phẩm luôn nằm ở
+  danh mục lá → lọc theo danh mục gốc luôn trả **0 sản phẩm**. Frontend lại chỉ đổ danh mục gốc
+  vào ô chọn, nên bộ lọc danh mục trên giao diện **không bao giờ ra kết quả**.
+- Thay bằng `hasCategoryIdIn()` + `CategoryService.collectCategoryIdsIncludingDescendants()`
+  (duyệt cây bằng 1 lần đọc bảng, có chặn vòng lặp nếu dữ liệu có cycle).
+- Verify sau khi sửa: `giay-cau-long`→7, `qua-cau-long`→6, `tui-balo`→4, `phu-kien`→8,
+  `trang-phuc`→6, `vot-cau-long`→9 — cộng đúng 40; slug không tồn tại→0 (không trả toàn bộ).
+
+**Frontend:**
+- `ProductImage` mới: ảnh hỏng/thiếu hiện placeholder có thương hiệu thay vì icon "ảnh vỡ" của
+  trình duyệt (dữ liệu demo V8 trỏ tới `cdn.example.com` không tồn tại). Dùng ở card, trang chi
+  tiết, giỏ hàng.
+- `useCategories` hook dùng chung (cache 5 phút) + `flattenCategories` — thay cho việc mỗi trang
+  tự viết lại logic duyệt cây.
+- HomePage làm lại: hero, 4 cam kết dịch vụ, lưới 6 ngành hàng, 3 dải sản phẩm (mới / vợt nổi
+  bật / phụ kiện), khối điều hướng theo nhu cầu chơi.
+- ProductListPage: ô chọn danh mục giờ hiện **cả cây** (thụt đầu dòng), thêm lọc khoảng giá,
+  chip "đang lọc" bấm để bỏ, đếm số kết quả, empty state có nút xóa bộ lọc.
+- ProductCard: badge `-x%` tính từ giá gốc/giá sale, overlay "Tạm hết hàng".
+- CustomerLayout: menu ngành hàng thả xuống (desktop) + thanh chip cuộn ngang (mobile), footer
+  đầy đủ 4 cột.
+- Trang tĩnh mới: `/gioi-thieu`, `/chinh-sach`, `/lien-he` — để link footer không chết. Có ghi rõ
+  là nội dung demo.
+- Trang 404 chuyển vào trong `CustomerLayout` (trước đó render trần, mất header/footer).
+
+**Verify đã chạy thật:** `mvn test` 20/20 xanh; `tsc -b` sạch; `vite build` thành công
+(417KB/gzip 123KB); lọc danh mục kiểm chứng qua curl như trên; thêm giày + quả cầu vào giỏ qua
+API thật (đúng giá sale, đúng biến thể size); dev server trả 200 cho mọi file mới/sửa.
+**Giới hạn:** vẫn chưa click thử bằng trình duyệt thật (môi trường không có công cụ browser) —
+người dùng cần tự mở `http://localhost:5173` để xác nhận bố cục và trải nghiệm.
+
 ## In Progress
 
 - Không có task nào đang dang dở trong code tại thời điểm viết tài liệu này.
-- Vừa hoàn thành: **Frontend khởi tạo** — xem mục ngay trên.
+- Vừa hoàn thành: **Mở rộng ngành hàng + hoàn thiện giao diện bán hàng** — xem mục ngay trên.
 
 ## Not Started
 
@@ -263,6 +312,8 @@ Chưa có test tự động nào trong repo (`src/test` không tồn tại).
 1. **Người dùng tự xem thử frontend** trong trình duyệt (`http://localhost:5173`, backend
    `docker compose up -d` + `mvn spring-boot:run`) — bước bắt buộc trước khi tích hợp chatbot,
    theo đúng yêu cầu ban đầu. Báo lại bug/UX cần sửa nếu có.
+   Lưu ý khi chạy backend: phải nạp biến môi trường từ `.env` (`set -a; . ./.env; set +a`) —
+   thiếu `JWT_SECRET` app sẽ fail-fast lúc khởi động (có chủ đích, xem Fixes 2026-08-09).
 2. **Tích hợp chatbot vào frontend** (widget chat) — việc tiếp theo đã nói trước, nhưng cần AI
    Service chạy được để test thật; nếu chưa có AI Service có thể build UI trước và test với
    503/service giả như đã làm ở backend.
@@ -273,8 +324,11 @@ Chưa có test tự động nào trong repo (`src/test` không tồn tại).
    chung). `main` hiện vẫn chỉ có `README.md` stub.
 5. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất phía backend (giá, chữ ký, checkout,
    IPN). Chưa có test nào cho `admin/`, `review/`, `ai/`, hay bất kỳ phần frontend nào.
-6. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
-   review — cả ba đều cần migration V9 và đang nằm ngoài phạm vi đã chốt.
+6. **Ảnh sản phẩm thật**: 9 sản phẩm seed từ V8 trỏ tới `cdn.example.com` (domain giả, chưa từng
+   tồn tại) và 24 sản phẩm phụ kiện của V9 chưa có ảnh — tất cả đang hiện placeholder. Cần upload
+   ảnh thật qua trang admin, hoặc thêm migration cập nhật URL nếu muốn ảnh có sẵn khi clone repo.
+7. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
+   review — cả ba đều cần migration V10 và đang nằm ngoài phạm vi đã chốt.
 
 **Quan trọng:** Không tự ý chọn giữa các hướng trên — hỏi người dùng trước khi bắt đầu task lớn
 tiếp theo nếu chưa được chỉ định rõ.
