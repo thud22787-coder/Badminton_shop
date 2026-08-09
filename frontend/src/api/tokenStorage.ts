@@ -27,7 +27,18 @@ export const tokenStorage = {
    */
   getUser(): UserSummaryResponse | null {
     const raw = localStorage.getItem(USER_KEY);
-    return raw ? (JSON.parse(raw) as UserSummaryResponse) : null;
+    if (!raw) return null;
+    // Không có access token thì coi như chưa đăng nhập, dù USER_KEY còn sót lại — tránh việc
+    // UI hiện khung đã-đăng-nhập (kể cả trang quản trị) trong khi mọi request đều sẽ 401.
+    if (!localStorage.getItem(ACCESS_TOKEN_KEY)) return null;
+    try {
+      return JSON.parse(raw) as UserSummaryResponse;
+    } catch {
+      // JSON hỏng (bị sửa tay/ghi dở) — dọn sạch thay vì để lỗi parse làm trắng cả trang,
+      // vì hàm này chạy ngay trong khởi tạo state của AuthProvider.
+      localStorage.removeItem(USER_KEY);
+      return null;
+    }
   },
   setUser(user: UserSummaryResponse): void {
     localStorage.setItem(USER_KEY, JSON.stringify(user));

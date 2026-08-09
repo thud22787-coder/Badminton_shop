@@ -15,9 +15,10 @@ export function ProtectedRoute() {
 /** Bắt buộc STAFF hoặc ADMIN — khớp ma trận phân quyền ADR-015 phía backend. */
 export function StaffRoute() {
   const { isAuthenticated, isStaffOrAdmin } = useAuth();
+  const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
   if (!isStaffOrAdmin) {
     return <Navigate to="/" replace />;
@@ -28,9 +29,10 @@ export function StaffRoute() {
 /** Bắt buộc ADMIN — dùng cho CRUD sản phẩm, quản lý user, dashboard. */
 export function AdminRoute() {
   const { isAuthenticated, isAdmin } = useAuth();
+  const location = useLocation();
 
   if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
   if (!isAdmin) {
     return <Navigate to="/admin" replace />;

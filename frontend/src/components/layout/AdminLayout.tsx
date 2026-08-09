@@ -14,9 +14,7 @@ export function AdminLayout() {
     <div className="flex min-h-screen bg-gray-50">
       <aside className="w-60 shrink-0 border-r border-gray-200 bg-white">
         <div className="border-b border-gray-200 px-4 py-4">
-          <Link to="/" className="text-base font-bold text-brand-600">
-            🏸 Badminton Admin
-          </Link>
+          <p className="text-base font-bold text-brand-600">🏸 Badminton Admin</p>
           <p className="mt-1 text-xs text-gray-500">
             {user?.fullName} ({user?.role})
           </p>
@@ -43,8 +41,14 @@ export function AdminLayout() {
           )}
         </nav>
         <div className="border-t border-gray-200 p-3">
+          <Link
+            to="/"
+            className="block rounded-lg px-3 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+          >
+            ← Về trang bán hàng
+          </Link>
           <button
-            className="w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
+            className="mt-1 w-full rounded-lg px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50"
             onClick={() => {
               logout();
               navigate('/');

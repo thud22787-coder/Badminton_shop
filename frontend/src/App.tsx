@@ -52,20 +52,24 @@ export default function App() {
         </Route>
       </Route>
 
-      {/* Quản trị — 🔐 STAFF+ADMIN cho đơn hàng/tồn kho, chỉ ADMIN cho phần còn lại (ADR-015) */}
-      <Route path="admin" element={<AdminLayout />}>
-        <Route element={<StaffRoute />}>
+      {/* Quản trị — 🔐 STAFF+ADMIN cho đơn hàng/tồn kho, chỉ ADMIN cho phần còn lại (ADR-015).
+          StaffRoute phải bọc NGOÀI AdminLayout: nếu layout nằm ngoài guard thì khung admin
+          (sidebar, menu, nút đăng xuất) vẫn render cho người chưa đăng nhập trước khi bị
+          chuyển hướng — lộ cấu trúc trang quản trị. */}
+      <Route path="admin" element={<StaffRoute />}>
+        <Route element={<AdminLayout />}>
           <Route index element={<AdminOrdersPage />} />
           <Route path="orders/:orderCode" element={<AdminOrderDetailPage />} />
           <Route path="inventory" element={<AdminInventoryPage />} />
-        </Route>
-        <Route element={<AdminRoute />}>
-          <Route path="products" element={<AdminProductsPage />} />
-          <Route path="products/new" element={<AdminProductFormPage />} />
-          <Route path="products/:id" element={<AdminProductFormPage />} />
-          <Route path="taxonomy" element={<AdminTaxonomyPage />} />
-          <Route path="users" element={<AdminUsersPage />} />
-          <Route path="dashboard" element={<AdminDashboardPage />} />
+
+          <Route element={<AdminRoute />}>
+            <Route path="products" element={<AdminProductsPage />} />
+            <Route path="products/new" element={<AdminProductFormPage />} />
+            <Route path="products/:id" element={<AdminProductFormPage />} />
+            <Route path="taxonomy" element={<AdminTaxonomyPage />} />
+            <Route path="users" element={<AdminUsersPage />} />
+            <Route path="dashboard" element={<AdminDashboardPage />} />
+          </Route>
         </Route>
       </Route>
 
