@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { catalogApi } from '../../api/catalog';
 import { cartApi } from '../../api/cart';
@@ -7,6 +7,7 @@ import { extractErrorMessage } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { CART_QUERY_KEY } from '../../hooks/useCart';
 import { formatCurrency } from '../../utils/format';
+import { buildAuthRedirectState } from '../../utils/authRedirect';
 import { Spinner } from '../../components/ui/Spinner';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
 import { Button } from '../../components/ui/Button';
@@ -18,6 +19,7 @@ export function ProductDetailPage() {
   const { slug } = useParams<{ slug: string }>();
   const { isAuthenticated } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const queryClient = useQueryClient();
 
   const { data: product, isLoading, error } = useQuery({
@@ -63,7 +65,9 @@ export function ProductDetailPage() {
 
   function handleAddToCart() {
     if (!isAuthenticated) {
-      navigate('/login', { state: { from: location } });
+      navigate('/login', {
+        state: buildAuthRedirectState(location, 'Vui lòng đăng nhập để thêm sản phẩm vào giỏ hàng.'),
+      });
       return;
     }
     addToCartMutation.mutate();

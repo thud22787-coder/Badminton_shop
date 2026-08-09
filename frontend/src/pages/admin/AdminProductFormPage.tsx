@@ -6,10 +6,13 @@ import { catalogApi } from '../../api/catalog';
 import { mediaApi } from '../../api/media';
 import { extractErrorMessage } from '../../api/client';
 import {
+  validateAttributeRows,
+  validateImageFile,
   validateMaxLength,
   validateNonNegative,
   validateOptionalNonNegative,
   validateRequired,
+  validateSalePrice,
   validateSlug,
   hasErrors,
 } from '../../utils/validation';
@@ -96,7 +99,7 @@ export function AdminProductFormPage() {
       brandId: !form.brandId ? 'Vui lòng chọn thương hiệu' : undefined,
       categoryId: !form.categoryId ? 'Vui lòng chọn danh mục' : undefined,
       basePrice: validateNonNegative(form.basePrice, 'Giá gốc'),
-      salePrice: validateOptionalNonNegative(form.salePrice, 'Giá khuyến mãi'),
+      salePrice: validateSalePrice(form.basePrice, form.salePrice),
     };
     setFieldErrors(errors);
     return !hasErrors(errors);
@@ -334,14 +337,20 @@ function AttributeSection({
   const queryClient = useQueryClient();
   const [rows, setRows] = useState(attributes.length > 0 ? attributes : [{ key: '', value: '' }]);
   const [error, setError] = useState<string | null>(null);
+  const [rowErrors, setRowErrors] = useState<Record<number, string>>({});
 
   useEffect(() => {
     setRows(attributes.length > 0 ? attributes : [{ key: '', value: '' }]);
+    setRowErrors({});
   }, [attributes]);
 
   const saveMutation = useMutation({
     mutationFn: () => {
-      const dict = Object.fromEntries(rows.filter((r) => r.key.trim() && r.value.trim()).map((r) => [r.key.trim(), r.value.trim()]));
+      const dict = Object.fromEntries(
+        rows
+          .filter((r) => r.key.trim() && r.value.trim())
+          .map((r) => [r.key.trim(), r.value.trim()]),
+      );
       return adminProductsApi.replaceAttributes(productId, { attributes: dict });
     },
     onSuccess: () => {
@@ -350,6 +359,17 @@ function AttributeSection({
     },
     onError: (err) => setError(extractErrorMessage(err)),
   });
+
+  function handleSave() {
+    const result = validateAttributeRows(rows);
+    setRowErrors(result.rows);
+    if (result.form) {
+      setError(result.form);
+      return;
+    }
+    setError(null);
+    saveMutation.mutate();
+  }
 
   return (
     <section className="rounded-xl border border-gray-200 bg-white p-5">
@@ -360,26 +380,42 @@ function AttributeSection({
       {error && <ErrorMessage message={error} />}
       <div className="flex flex-col gap-2">
         {rows.map((row, idx) => (
-          <div key={idx} className="flex gap-2">
-            <input
-              placeholder="key (vd: weight)"
-              value={row.key}
-              onChange={(e) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r)))}
-              className="w-40 rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
-            />
-            <input
-              placeholder="value (vd: 4U)"
-              value={row.value}
-              onChange={(e) => setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r)))}
-              className="flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
-            />
-            <button
-              type="button"
-              className="text-red-500 hover:text-red-700"
-              onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
-            >
-              ✕
-            </button>
+          <div key={idx} className="flex flex-col gap-1">
+            <div className="flex gap-2">
+              <input
+                placeholder="key (vd: weight)"
+                maxLength={60}
+                value={row.key}
+                onChange={(e) =>
+                  setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, key: e.target.value } : r)))
+                }
+                className={`w-40 rounded-lg border px-3 py-1.5 text-sm ${
+                  rowErrors[idx] ? 'border-red-400' : 'border-gray-300'
+                }`}
+              />
+              <input
+                placeholder="value (vd: 4U)"
+                maxLength={255}
+                value={row.value}
+                onChange={(e) =>
+                  setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, value: e.target.value } : r)))
+                }
+                className={`flex-1 rounded-lg border px-3 py-1.5 text-sm ${
+                  rowErrors[idx] ? 'border-red-400' : 'border-gray-300'
+                }`}
+              />
+              <button
+                type="button"
+                className="text-red-500 hover:text-red-700"
+                onClick={() => {
+                  setRows((prev) => prev.filter((_, i) => i !== idx));
+                  setRowErrors({});
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            {rowErrors[idx] && <p className="pl-1 text-xs text-red-600">{rowErrors[idx]}</p>}
           </div>
         ))}
       </div>
@@ -387,7 +423,7 @@ function AttributeSection({
         <Button type="button" variant="secondary" onClick={() => setRows((prev) => [...prev, { key: '', value: '' }])}>
           + Thêm dòng
         </Button>
-        <Button type="button" loading={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
+        <Button type="button" loading={saveMutation.isPending} onClick={handleSave}>
           Lưu thông số
         </Button>
       </div>
@@ -423,6 +459,11 @@ function ImageSection({
   });
 
   async function handleUpload(file: File) {
+    const invalid = validateImageFile(file);
+    if (invalid) {
+      setError(invalid);
+      return;
+    }
     setError(null);
     setUploading(true);
     try {

@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { extractErrorMessage } from '../../api/client';
 import { validateEmail, validateMaxLength, validatePassword, validatePhone, validateRequired, hasErrors } from '../../utils/validation';
+import { resolveRedirectReason, resolveRedirectTarget } from '../../utils/authRedirect';
 import { Button } from '../../components/ui/Button';
 import { Input } from '../../components/ui/Input';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
@@ -10,6 +11,9 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage';
 export function RegisterPage() {
   const { register } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = resolveRedirectTarget(location);
+  const reason = resolveRedirectReason(location);
 
   const [form, setForm] = useState({ email: '', password: '', fullName: '', phone: '' });
   const [fieldErrors, setFieldErrors] = useState<Partial<Record<keyof typeof form, string>>>({});
@@ -43,7 +47,7 @@ export function RegisterPage() {
         fullName: form.fullName,
         phone: form.phone || undefined,
       });
-      navigate('/', { replace: true });
+      navigate(from, { replace: true });
     } catch (err) {
       setError(extractErrorMessage(err));
     } finally {
@@ -54,6 +58,11 @@ export function RegisterPage() {
   return (
     <div className="mx-auto mt-10 max-w-sm">
       <h1 className="mb-6 text-center text-2xl font-bold text-gray-900">Đăng ký tài khoản</h1>
+      {reason && (
+        <p className="mb-4 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-center text-sm text-brand-700">
+          {reason}
+        </p>
+      )}
       <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-6">
         {error && <ErrorMessage message={error} />}
         <Input
@@ -98,7 +107,7 @@ export function RegisterPage() {
         </Button>
         <p className="text-center text-sm text-gray-600">
           Đã có tài khoản?{' '}
-          <Link to="/login" className="font-medium text-brand-600 hover:underline">
+          <Link to="/login" state={location.state} className="font-medium text-brand-600 hover:underline">
             Đăng nhập
           </Link>
         </p>

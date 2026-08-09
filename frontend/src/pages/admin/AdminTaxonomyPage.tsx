@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { catalogApi } from '../../api/catalog';
 import { adminTaxonomyApi } from '../../api/admin';
 import { extractErrorMessage } from '../../api/client';
-import { validateMaxLength, validateRequired, validateSlug, hasErrors } from '../../utils/validation';
+import { validateMaxLength, validateNonNegative, validateRequired, validateSlug, hasErrors } from '../../utils/validation';
 import { Spinner } from '../../components/ui/Spinner';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
 import { Button } from '../../components/ui/Button';
@@ -87,8 +87,8 @@ function BrandSection() {
 function CategorySection() {
   const queryClient = useQueryClient();
   const { data: categories, isLoading } = useQuery({ queryKey: ['categories'], queryFn: catalogApi.listCategoryTree });
-  const [form, setForm] = useState({ name: '', slug: '', parentId: '' });
-  const [fieldErrors, setFieldErrors] = useState<{ name?: string; slug?: string }>({});
+  const [form, setForm] = useState({ name: '', slug: '', parentId: '', sortOrder: '0' });
+  const [fieldErrors, setFieldErrors] = useState<{ name?: string; slug?: string; sortOrder?: string }>({});
   const [error, setError] = useState<string | null>(null);
 
   const createMutation = useMutation({
@@ -97,11 +97,11 @@ function CategorySection() {
         name: form.name,
         slug: form.slug,
         parentId: form.parentId ? Number(form.parentId) : null,
-        sortOrder: 0,
+        sortOrder: Number(form.sortOrder),
       }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['categories'] });
-      setForm({ name: '', slug: '', parentId: '' });
+      setForm({ name: '', slug: '', parentId: '', sortOrder: '0' });
       setError(null);
     },
     onError: (err) => setError(extractErrorMessage(err)),
@@ -119,6 +119,7 @@ function CategorySection() {
     const errors = {
       name: validateRequired(form.name, 'Tên danh mục') || validateMaxLength(form.name, 150, 'Tên danh mục'),
       slug: validateSlug(form.slug, 180),
+      sortOrder: validateNonNegative(Number(form.sortOrder), 'Thứ tự hiển thị'),
     };
     setFieldErrors(errors);
     if (hasErrors(errors)) return;
@@ -152,6 +153,15 @@ function CategorySection() {
             ))}
           </select>
         </div>
+        <Input
+          label="Thứ tự"
+          type="number"
+          min={0}
+          className="w-24"
+          value={form.sortOrder}
+          onChange={(e) => setForm({ ...form, sortOrder: e.target.value })}
+          error={fieldErrors.sortOrder}
+        />
         <Button type="submit" loading={createMutation.isPending}>
           Thêm danh mục
         </Button>

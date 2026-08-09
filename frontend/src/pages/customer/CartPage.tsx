@@ -1,8 +1,10 @@
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { cartApi } from '../../api/cart';
 import { extractErrorMessage } from '../../api/client';
 import { useCart, CART_QUERY_KEY } from '../../hooks/useCart';
+import { useAuth } from '../../context/AuthContext';
+import { buildAuthRedirectState } from '../../utils/authRedirect';
 import { formatCurrency } from '../../utils/format';
 import { Spinner } from '../../components/ui/Spinner';
 import { ErrorMessage } from '../../components/ui/ErrorMessage';
@@ -12,8 +14,10 @@ import { useState } from 'react';
 
 export function CartPage() {
   const { data: cart, isLoading, error } = useCart();
+  const { isAuthenticated } = useAuth();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const location = useLocation();
   const [itemError, setItemError] = useState<string | null>(null);
 
   const updateMutation = useMutation({
@@ -30,6 +34,36 @@ export function CartPage() {
     mutationFn: (itemId: number) => cartApi.removeItem(itemId),
     onSuccess: (data) => queryClient.setQueryData(CART_QUERY_KEY, data),
   });
+
+  // Giỏ hàng nằm ở server nên chỉ có khi đã đăng nhập. Trước đây nhánh này rơi vào `!cart`
+  // và trả về null -> khách chưa đăng nhập bấm vào giỏ hàng thấy trang trắng.
+  if (!isAuthenticated) {
+    return (
+      <div className="py-16 text-center">
+        <p className="text-4xl">🛒</p>
+        <p className="mt-3 font-medium text-gray-700">Đăng nhập để xem giỏ hàng</p>
+        <p className="mt-1 text-sm text-gray-500">
+          Giỏ hàng được lưu theo tài khoản nên bạn có thể mua tiếp trên thiết bị khác.
+        </p>
+        <div className="mt-6 flex justify-center gap-3">
+          <Link
+            to="/login"
+            state={buildAuthRedirectState(location, 'Đăng nhập để xem và quản lý giỏ hàng của bạn.')}
+            className="rounded-lg bg-brand-600 px-5 py-2 text-sm font-medium text-white hover:bg-brand-700"
+          >
+            Đăng nhập
+          </Link>
+          <Link
+            to="/register"
+            state={buildAuthRedirectState(location, 'Tạo tài khoản để bắt đầu mua sắm.')}
+            className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+          >
+            Đăng ký
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   if (isLoading) return <Spinner />;
   if (error) return <ErrorMessage message={extractErrorMessage(error)} />;
