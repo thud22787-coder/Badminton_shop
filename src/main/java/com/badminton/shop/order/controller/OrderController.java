@@ -40,7 +40,8 @@ public class OrderController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size) {
         int safeSize = Math.min(Math.max(size, 1), 100);
-        return ApiResponse.ok(orderService.listOrders(principal.getId(), status, page, safeSize));
+        int safePage = Math.max(page, 0); // page âm -> PageRequest.of ném IllegalArgumentException (500)
+        return ApiResponse.ok(orderService.listOrders(principal.getId(), status, safePage, safeSize));
     }
 
     @GetMapping("/{orderCode}")

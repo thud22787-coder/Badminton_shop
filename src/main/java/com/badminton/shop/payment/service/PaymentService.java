@@ -110,6 +110,13 @@ public class PaymentService {
                 payment.setPaidAt(Instant.now());
                 if (order.getStatus() == OrderStatus.PENDING) {
                     order.setStatus(OrderStatus.PAID);
+                } else {
+                    // VD: khách hủy đơn (kho đã hoàn) đúng lúc VNPay xác nhận tiền đã trả.
+                    // Tiền là có thật (payment vẫn SUCCESS) nhưng order không lên PAID -> phải
+                    // hoàn tiền thủ công, không được để lặng lẽ trôi qua.
+                    log.error("VNPay IPN: nhận thanh toán THÀNH CÔNG cho đơn KHÔNG ở trạng thái PENDING "
+                                    + "- CẦN HOÀN TIỀN THỦ CÔNG. orderCode={}, orderStatus={}, txnRef={}, amount={}",
+                            order.getOrderCode(), order.getStatus(), txnRef, ipnAmount);
                 }
             } else {
                 payment.setStatus(PaymentStatus.FAILED);

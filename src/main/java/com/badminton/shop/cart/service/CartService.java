@@ -7,6 +7,7 @@ import com.badminton.shop.cart.entity.Cart;
 import com.badminton.shop.cart.entity.CartItem;
 import com.badminton.shop.cart.repository.CartItemRepository;
 import com.badminton.shop.cart.repository.CartRepository;
+import com.badminton.shop.catalog.entity.ProductStatus;
 import com.badminton.shop.catalog.entity.ProductVariant;
 import com.badminton.shop.catalog.repository.ProductVariantRepository;
 import com.badminton.shop.common.exception.AppException;
@@ -29,7 +30,11 @@ public class CartService {
     private final ProductVariantRepository variantRepository;
     private final UserRepository userRepository;
 
-    @Transactional(readOnly = true)
+    /**
+     * KHÔNG readOnly: getOrCreateCart() có thể ghi (tạo cart mới cho user chưa từng thêm gì
+     * vào giỏ) — readOnly=true sẽ khiến MySQL từ chối INSERT đó (lỗi 1792).
+     */
+    @Transactional
     public CartResponse getCart(Long userId) {
         return CartResponse.from(getOrCreateCart(userId));
     }
@@ -103,8 +108,13 @@ public class CartService {
     }
 
     private ProductVariant findVariantOrThrow(Long variantId) {
-        return variantRepository.findById(variantId)
+        ProductVariant variant = variantRepository.findById(variantId)
                 .orElseThrow(() -> AppException.notFound("Không tìm thấy biến thể sản phẩm"));
+        // Sản phẩm đã bị admin ẩn (xóa mềm) thì không cho thêm vào giỏ nữa.
+        if (variant.getProduct().getStatus() == ProductStatus.HIDDEN) {
+            throw AppException.notFound("Sản phẩm không còn được bán");
+        }
+        return variant;
     }
 
     private void ensureStockAvailable(ProductVariant variant, int requestedQuantity) {

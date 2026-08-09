@@ -3,8 +3,11 @@
 > **File này PHẢI được cập nhật sau mỗi task lớn** (xong 1 module, fix 1 bug đáng kể, hoàn thành
 > 1 phase). Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
 >
-> Cập nhật lần cuối: **2026-08-08** — sau khi hoàn thành Phase 2 (cart/order/payment) và tạo bộ
-> tài liệu context này.
+> Cập nhật lần cuối: **2026-08-09** — **HOÀN THÀNH PHASE 3** (`review/`, `media/`, `admin/`) +
+> toàn bộ "Đợt 2" fix từ đợt review code. Tất cả đã verify chạy thật qua Docker + curl.
+> Cùng ngày, trước đó: chốt phạm vi Phase 3 (ADR-014, ADR-015) rồi review code Phase 1+2 và sửa
+> 9 bug (xem "Fixes 2026-08-09").
+> Lần trước: 2026-08-08 — hoàn thành Phase 2 (cart/order/payment) và tạo bộ tài liệu context.
 
 ## Git — trạng thái nhánh
 
@@ -46,17 +49,51 @@ PR nhưng chưa dùng.
 - [x] Bug đã fix trong lúc test: `CartItem.id` trả `null` khi vừa thêm mới (dựa cascade thay vì
       save trực tiếp)
 
+### Phase 3 — Review, Media, Admin (2026-08-09, trên branch `phase-2-cart-order-payment`)
+
+Phạm vi chốt tại [PHASE3_SCOPE.md](PHASE3_SCOPE.md), hợp đồng API tại [API.md](API.md) § 7–9.
+**Không cần migration mới** (V5/V6 đã dựng sẵn từ trước) — vẫn dừng ở V1–V8.
+
+| Module | Nội dung |
+|---|---|
+| `review/` | CRUD đánh giá theo slug sản phẩm, mỗi user 1 đánh giá/sản phẩm, tự tính lại `rating_avg`/`rating_count` sau mọi thay đổi (tạo/sửa/xóa/kiểm duyệt) |
+| `media/` | `StorageService` interface + `LocalDiskStorageService` (ADR-014), upload xác thực bằng **magic bytes**, giới hạn 5MB, tên file UUID, serve qua Spring ResourceHandler |
+| `admin/` | Đơn hàng (lọc + state machine + hoàn kho), tồn kho (delta có khóa row), CRUD sản phẩm/variant/attribute/ảnh/brand/category, quản lý user, dashboard doanh thu + top sản phẩm, kiểm duyệt review |
+
+Phân quyền tách đúng ADR-015 trong `SecurityConfig` (STAFF vận hành / ADMIN toàn quyền) — đã
+verify: STAFF `POST /admin/products` → 403, `GET /admin/users` → 403, `GET /admin/orders` → 200.
+
+**Đợt 2 fix (từ review code Phase 1+2), làm cùng Phase 3 — tất cả đã verify:**
+
+1. `GlobalExceptionHandler` thêm 4 handler: `DataIntegrityViolationException` → 409,
+   `HttpMessageNotReadableException` → 400, `MethodArgumentTypeMismatchException` → 400,
+   `NoResourceFoundException` → 404. Trước đây 4 tình huống này đều rơi xuống 500.
+2. **N+1 khi search sản phẩm**: thêm `hibernate.default_batch_fetch_size: 25`. Đo bằng
+   `mysql.general_log`: 8 sản phẩm giờ tốn **4 query** (count + products + 1 query gộp brands +
+   1 query gộp images) thay vì ~18.
+3. Chặn sản phẩm `HIDDEN` khỏi giỏ hàng (`CartService`) và checkout (`OrderService`) — cần thiết
+   ngay vì admin giờ đã ẩn được sản phẩm.
+4. Địa chỉ mặc định: địa chỉ **đầu tiên** của user luôn thành mặc định dù gửi `isDefault=false`;
+   xóa địa chỉ mặc định thì địa chỉ còn lại tự được chỉ định làm mặc định.
+
+**Bug phát hiện khi chạy thật (không lộ lúc compile):**
+
+- `Review.rating` để kiểu `int` mặc định làm `ddl-auto=validate` chặn app khởi động: V5 khai báo
+  cột là `TINYINT` còn Hibernate mong `INTEGER`. Sửa bằng `@JdbcTypeCode(SqlTypes.TINYINT)` trên
+  entity — **không** sửa migration V5 đã áp dụng.
+- `MediaWebConfig` ban đầu trả 404 cho mọi ảnh: `Path.toUri()` chỉ thêm dấu `/` cuối khi thư mục
+  ĐÃ tồn tại, mà `uploads/` chưa được tạo lúc khởi động. Sửa bằng cách tạo sẵn thư mục + tự thêm
+  dấu `/` nếu thiếu.
+- Entity con mới thêm (variant/ảnh) bị `id = null` trong response nếu map trước khi flush —
+  đúng lớp lỗi `CartItem.id` đã gặp ở Phase 2. Đã thêm `flush()` trước khi build DTO.
+
 ## In Progress
 
 - Không có task nào đang dang dở trong code tại thời điểm viết tài liệu này.
-- Vừa hoàn thành: bộ tài liệu context (`docs/PROJECT_CONTEXT.md`, `ARCHITECTURE.md`,
-  `DATABASE.md`, cập nhật `API.md`, `DECISIONS.md`, `CURRENT_STATE.md`, `HANDOVER.md`,
-  `CLAUDE.md` ở root).
+- Vừa hoàn thành: **Phase 3 đầy đủ** — xem mục "Phase 3 — hoàn thành 2026-08-09" bên dưới.
 
 ## Not Started
 
-- **Phase 3**: `review` (đánh giá sản phẩm), `media` (upload ảnh), `admin` (CRUD sản phẩm, quản
-  lý đơn hàng, dashboard) — schema DB đã có (`reviews` table từ Flyway V5), chưa có code Java.
 - **Phase 4**: module `ai` (gateway gọi AI Service), AI Service (Python, RAG) — schema
   `chat_sessions`/`chat_messages` đã có (Flyway V6), chưa có code Java lẫn AI Service.
 - **Frontend React**: chưa bắt đầu, không nằm trong repo này.
@@ -68,9 +105,45 @@ PR nhưng chưa dùng.
 
 ## Current Issues
 
-Không có bug đã biết nào còn tồn đọng trong code tại thời điểm viết tài liệu này. Bug phát hiện
-trong lúc test (`GlobalExceptionHandler` không log exception, `LazyInitializationException` ở
-`ProductService`, `CartItem.id` null) đều đã fix và verify lại.
+Không có bug đã biết nào còn tồn đọng trong code tại thời điểm viết tài liệu này.
+
+### Fixes 2026-08-09 (review toàn bộ Phase 1+2, tất cả đã verify chạy thật qua Docker + curl)
+
+1. `AuthService.refresh()` không kiểm tra `user.isActive()` — user bị khóa vẫn refresh được
+   access token mới vô thời hạn. Thêm check, verify: khóa user bằng SQL → refresh trả 401.
+2. `CartService.getCart()` có `@Transactional(readOnly = true)` nhưng `getOrCreateCart()` bên
+   trong có thể INSERT (tạo cart cho user chưa từng thêm gì) — MySQL từ chối ghi trong transaction
+   readOnly. Bỏ `readOnly`. Verify: user mới đăng ký → `GET /cart` ngay → 200 (trước đây 500).
+3. `PaymentService.handleIpn()`: khi VNPay xác nhận thanh toán thành công cho đơn KHÔNG ở trạng
+   thái PENDING (VD: user đã hủy đơn), payment vẫn set SUCCESS nhưng không log gì — tiền "biến
+   mất" không dấu vết. Thêm `log.error(...CẦN HOÀN TIỀN THỦ CÔNG...)`. Verify: checkout VNPAY →
+   cancel đơn → gửi IPN hợp lệ giả lập → log xuất hiện đúng, order vẫn CANCELLED, payment SUCCESS
+   (không tự ý lật order sang PAID).
+4. `ProductService.getBySlug()` không lọc `status` — sản phẩm `HIDDEN` vẫn xem được qua URL trực
+   tiếp. Thêm check trả 404 nếu HIDDEN (giữ nguyên hiển thị nếu OUT_OF_STOCK). Verify: set 1 sản
+   phẩm HIDDEN bằng SQL → GET slug → 404; phục hồi lại ACTIVE sau test.
+5. `PaymentController` chỉ có `@PostMapping("/ipn")` nhưng VNPay gọi IPN bằng **GET**. Đổi sang
+   `@RequestMapping` nhận cả GET/POST. Verify: GET request trả RspCode JSON (trước đây 405).
+6. `application.yml` mặc định `DB_PORT:3306` lệch với docker-compose/`.env.example` (3307) — chạy
+   không nạp `.env` sẽ nối nhầm MySQL khác trên máy. Sửa mặc định thành 3307. Verify: chạy không
+   set `DB_PORT` → Flyway connect đúng `localhost:3307`.
+7. `JWT_SECRET` có giá trị mặc định lộ trong `application.yml`. Bỏ mặc định VÀ thêm
+   `@Validated` + `@Size(min = 32)` trên `JwtProperties.secret` để fail-fast thật ở lúc khởi
+   động — phát hiện trong lúc verify rằng chỉ bỏ default (`${JWT_SECRET}` không default) KHÔNG đủ:
+   Spring không throw khi placeholder không resolve, mà bind nguyên văn chuỗi `"${JWT_SECRET}"`
+   (13 ký tự, không rỗng) nên `@NotBlank` không bắt được, ứng dụng khởi động "khỏe mạnh" và chỉ
+   500 ở request đầu tiên cần ký JWT. `@Size(min=32)` bắt được vì chuỗi thô đó không đủ dài, đồng
+   thời đúng luôn yêu cầu độ dài khóa HS256 đã ghi trong code. Verify: thiếu `JWT_SECRET` →
+   `APPLICATION FAILED TO START` ngay, chỉ đúng field `app.jwt.secret`.
+8. `ProductController.search()` và `OrderController.list()` clamp `size` nhưng quên clamp `page`
+   — `page=-1` ném `IllegalArgumentException` (500) từ `PageRequest.of`. Thêm
+   `Math.max(page, 0)`. Verify: `?page=-1` ở cả 2 endpoint → 200.
+
+Chưa sửa (đề xuất để cùng lúc với Phase 3, xem [PHASE3_SCOPE.md](PHASE3_SCOPE.md)): thiếu handler
+cho `DataIntegrityViolationException`/`HttpMessageNotReadableException`/`NoResourceFoundException`
+trong `GlobalExceptionHandler`; N+1 query khi search sản phẩm (brand/images lazy-load); chưa chặn
+thêm sản phẩm `HIDDEN` vào giỏ/checkout; xóa/tạo địa chỉ có thể không còn địa chỉ mặc định nào.
+Chưa có test tự động nào trong repo (`src/test` không tồn tại).
 
 ## Blockers
 
@@ -81,14 +154,20 @@ trong lúc test (`GlobalExceptionHandler` không log exception, `LazyInitializat
 
 ## Next Tasks (đề xuất, chưa xác nhận với người dùng)
 
-1. Merge `phase-1-foundation` + `phase-2-cart-order-payment` vào `main` (cần xác nhận trước khi
-   làm — đây là hành động ảnh hưởng lịch sử git chung).
-2. Bắt đầu Phase 3: `review` module trước (đơn giản nhất, schema đã sẵn `reviews` table), sau đó
-   `media` (upload ảnh — cần chọn nơi lưu trữ: local disk / S3 / MinIO, hiện CHƯA quyết định),
-   cuối cùng `admin` (phụ thuộc `review`+`media` đã xong để có CRUD đầy đủ).
-3. Hoặc: bắt đầu Phase 4 (AI/RAG) nếu ưu tiên nghiệp vụ đổi hướng — cần quyết định trước khi code
-   (chọn vector DB, embedding model — xem ARCHITECTURE.md § RAG architecture, còn nhiều lựa chọn
-   CHƯA chốt).
+1. Merge `phase-1-foundation` + `phase-2-cart-order-payment` (giờ đã chứa cả Phase 3) vào `main`
+   (cần xác nhận trước khi làm — hành động ảnh hưởng lịch sử git chung). Cân nhắc tách Phase 3
+   thành branch riêng `phase-3-review-media-admin` cho đúng quy ước đặt tên các phase trước.
+2. **Viết bộ test tự động tối thiểu** — rủi ro lớn nhất còn lại: repo vẫn chưa có test nào
+   (`src/test` không tồn tại) trong khi đã có admin ghi thẳng vào tồn kho và trạng thái đơn.
+   Đề xuất 4 test: `PriceCalculator` (3 nhánh giá), `VNPayService` (ký + verify round-trip),
+   `OrderService.checkout` (trừ kho + rollback khi hết hàng giữa chừng),
+   `PaymentService.handleIpn` (IPN trùng lặp không cộng tiền 2 lần).
+3. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
+   review — cả ba đều cần migration V9 và đang nằm ngoài phạm vi đã chốt.
+4. Hoặc: bắt đầu Phase 4 (AI/RAG) — cần quyết định trước khi code (chọn vector DB, embedding
+   model — xem ARCHITECTURE.md § RAG architecture, còn nhiều lựa chọn CHƯA chốt). Lưu ý
+   `SecurityConfig` đang permitAll `/api/v1/chat/**` dù chưa có code nào — phải xem lại rule này
+   ngay khi bắt đầu module `ai/`.
 
-**Quan trọng:** Không tự ý chọn giữa (2) và (3) — hỏi người dùng trước khi bắt đầu task lớn tiếp
-theo nếu chưa được chỉ định rõ.
+**Quan trọng:** Không tự ý chọn giữa các hướng trên — hỏi người dùng trước khi bắt đầu task lớn
+tiếp theo nếu chưa được chỉ định rõ.

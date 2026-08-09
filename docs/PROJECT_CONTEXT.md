@@ -100,4 +100,5 @@ Chi tiết kiến trúc dự kiến: xem [ARCHITECTURE.md](ARCHITECTURE.md).
 - [API.md](API.md) — quy ước REST API
 - [DECISIONS.md](DECISIONS.md) — lịch sử quyết định kiến trúc (ADR)
 - [CURRENT_STATE.md](CURRENT_STATE.md) — trạng thái công việc hiện tại
+- [PHASE3_SCOPE.md](PHASE3_SCOPE.md) — phạm vi đã chốt cho Phase 3 (review · media · admin)
 - [HANDOVER.md](HANDOVER.md) — tóm tắt để chuyển sang conversation mới

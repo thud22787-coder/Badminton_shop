@@ -188,3 +188,75 @@
 - **Status:** Accepted
 - **Note:** Khi có admin panel (Phase 3) và cần thay đổi phí ship không cần deploy lại code, đó
   là ADR mới thay thế ADR-013, không sửa trực tiếp.
+
+---
+
+### ADR-014
+- **Date:** 2026-08-09
+- **Decision:** Ảnh upload (Phase 3, module `media/`) lưu trên **local disk** của server, đường dẫn
+  gốc cấu hình qua `app.storage.local-path` (mặc định `./uploads`, mount volume khi chạy Docker).
+  Code nghiệp vụ KHÔNG gọi trực tiếp `java.io.File`/`Files` — mọi thao tác đi qua interface
+  `media.service.StorageService` (`store(MultipartFile, String folder) -> String key`,
+  `delete(String key)`, `resolveUrl(String key)`), impl duy nhất hiện tại là
+  `LocalDiskStorageService`.
+- **Reason:** Chưa có tài khoản AWS/domain production, chưa có nhu cầu scale nhiều instance — S3
+  thật sẽ chặn việc dev/test ngay hôm nay vì cần credential. Local disk cho phép test end-to-end
+  bằng Docker Compose sẵn có. Interface `StorageService` là ngoại lệ có chủ đích với quy tắc
+  "không thêm abstraction cho 1 use case" (CLAUDE.md §6): việc đổi sang object storage khi lên
+  production là **chắc chắn xảy ra**, và abstraction này chỉ có 2 method, không phải tầng dư thừa.
+- **Alternatives:**
+  - MinIO qua Docker Compose (code dev == code prod, dùng AWS SDK ngay) — bác vì thêm 1 service
+    vào compose và thêm dependency AWS SDK cho nhu cầu chưa tồn tại.
+  - AWS S3 trực tiếp — bác vì cần credential thật ngay, tốn phí, không dev offline được.
+  - Lưu ảnh dạng BLOB trong MySQL — bác thẳng: phình DB, phá vỡ backup/restore, không cache được
+    ở tầng HTTP.
+- **Status:** Accepted
+- **Note:** Khi lên production và chuyển sang S3/MinIO → **thêm impl mới** (`S3StorageService`) +
+  ADR mới supersede ADR-014, KHÔNG sửa `LocalDiskStorageService` thành gọi S3. Hạn chế đã biết của
+  local disk: file không tồn tại qua container mới nếu quên mount volume, và không dùng được khi
+  chạy nhiều instance sau load balancer.
+
+---
+
+### ADR-015
+- **Date:** 2026-08-09
+- **Decision:** Phân quyền trong module `admin/` tách 2 mức: **STAFF = vận hành**, **ADMIN = toàn
+  quyền**. STAFF được xử lý đơn hàng, cập nhật tồn kho, ẩn review vi phạm. Chỉ ADMIN được CRUD
+  sản phẩm/variant/brand/category, quản lý user (đổi role, khóa tài khoản), xem dashboard doanh
+  thu, và mọi thao tác xóa dữ liệu. Quy tắc khai báo tập trung tại
+  `common/config/SecurityConfig` theo path + HTTP method, không rải `@PreAuthorize` trong
+  controller (ARCHITECTURE.md § Authentication đã quy định).
+- **Reason:** Nhân viên cần xử lý đơn hàng hằng ngày nhưng không nên sửa được giá bán hay xóa sản
+  phẩm — đây là ranh giới rủi ro thật (sai giá / mất dữ liệu catalog), không phải phân quyền hình
+  thức. Role `STAFF` đã có sẵn trong enum DB từ V1 nên không cần migration.
+- **Alternatives:**
+  - STAFF và ADMIN quyền như nhau — bác vì mất ý nghĩa của việc đã tách 2 role trong schema.
+  - Chỉ ADMIN, bỏ STAFF ở Phase 3 — bác vì sẽ phải sửa lại SecurityConfig + docs khi thêm nhân
+    viên thật, trong khi chi phí làm đúng ngay bây giờ chỉ là vài dòng `requestMatchers`.
+  - Bảng permission động (role ↔ permission trong DB) — bác vì thừa phức tạp khi chỉ có 3 role cố
+    định và không có nhu cầu tạo role mới lúc runtime.
+- **Status:** Accepted
+- **Note:** `SecurityConfig` hiện có 1 dòng gộp
+  `.requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")` — dòng này phải được tách
+  nhỏ theo method + path khi code Phase 3, xem [PHASE3_SCOPE.md](PHASE3_SCOPE.md) § Ma trận phân quyền.
+
+---
+
+### ADR-016
+- **Date:** 2026-08-09
+- **Decision:** Khi admin chuyển đơn sang **CANCELLED hoặc REFUNDED**, hệ thống **hoàn tồn kho**
+  cho mọi `order_items` của đơn đó (có khóa row `findByIdForUpdate`, dùng lại đúng cơ chế của
+  `OrderService.checkout()`). Ba trạng thái cuối CANCELLED/COMPLETED/REFUNDED không chuyển đi đâu
+  được nữa nên không có nguy cơ hoàn kho 2 lần.
+- **Reason:** Hai trạng thái này nghĩa là hàng không bán được nữa, kho phải phản ánh đúng số hàng
+  thực còn bán được — nếu không, tồn kho tụt dần theo mỗi đơn hủy và shop mất doanh thu vì hệ
+  thống tưởng hết hàng. Việc hoàn kho khi hủy đã có tiền lệ ở `OrderService.cancel()` (khách tự
+  hủy đơn PENDING); ADR này mở rộng nhất quán sang đường admin.
+- **Alternatives:**
+  - Chỉ hoàn kho khi CANCELLED, không hoàn khi REFUNDED (lập luận: đơn REFUNDED có thể đã giao
+    hàng rồi) — bác vì state machine hiện tại chỉ cho `PAID → REFUNDED`, mà PAID nghĩa là đã trả
+    tiền nhưng CHƯA giao (`SHIPPING`/`DELIVERED` là các trạng thái riêng, và không có đường
+    `DELIVERED → REFUNDED`). Nếu sau này mở đường hoàn tiền sau khi đã giao thì phải có ADR mới.
+  - Để admin tự điều chỉnh kho thủ công qua `PATCH /admin/inventory/{variantId}` — bác vì dựa vào
+    trí nhớ con người cho một việc máy làm được chính xác, và dễ quên đúng lúc bận.
+- **Status:** Accepted

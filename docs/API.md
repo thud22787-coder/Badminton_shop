@@ -297,69 +297,194 @@ Response `200`: `{ "RspCode": "00", "Message": "Confirm Success" }` (định d�
 
 ## 7. Reviews
 
-### 🔓 GET /products/{productId}/reviews
-Query: `?page=0&size=10&sort=createdAt,desc`. Response `200` phân trang:
+> Đã cài đặt (Phase 3). Định danh sản phẩm dùng **slug**, không phải id — thống nhất với
+> `GET /products/{slug}` ở § 3.
+
+### 🔓 GET /products/{slug}/reviews
+Query: `?page=0&size=10`. Sắp xếp cố định `createdAt desc`. Response `200` phân trang:
 ```json
 { "content": [
-  { "id": 40, "rating": 5, "comment": "Vợt nhẹ, đập rất đã.",
-    "user": { "fullName": "Nguyễn An" }, "createdAt": "2026-07-20T09:00:00Z" }
-] }
+  { "id": 40, "userId": 7, "userFullName": "Nguyễn An", "rating": 5,
+    "comment": "Vợt nhẹ, đập rất đã.", "createdAt": "2026-07-20T09:00:00Z" }
+], "page": 0, "size": 10, "totalElements": 1, "totalPages": 1 }
 ```
+`404` nếu sản phẩm không tồn tại hoặc đã bị ẩn (`status = HIDDEN`).
 
-### 🔐 POST /products/{productId}/reviews
-Request: `{ "rating": 5, "comment": "Rất tốt" }`
-Response `201` review vừa tạo. Server cập nhật `ratingAvg`/`ratingCount`.
-Lỗi `409 CONFLICT` nếu user đã đánh giá; `422` nếu chưa từng mua (nếu áp dụng rule verified-purchase).
+### 🔐 POST /products/{slug}/reviews
+Request: `{ "rating": 5, "comment": "Rất tốt" }` — `rating` bắt buộc 1..5, `comment` tối đa 2000 ký tự.
+Response `201` review vừa tạo. Server tính lại `ratingAvg`/`ratingCount` của sản phẩm trong cùng
+transaction.
+- `409 CONFLICT` nếu user đã đánh giá sản phẩm này rồi (mỗi user 1 đánh giá / 1 sản phẩm).
+- `400 VALIDATION_ERROR` nếu rating ngoài 1..5.
+
+**Không áp dụng rule verified-purchase**: schema hiện không lưu thông tin "đã mua hay chưa", nên
+ai đăng nhập cũng đánh giá được. Muốn đổi phải có ADR mới + migration.
+
+### 🔐 PUT /reviews/{id} · DELETE /reviews/{id}
+Chỉ chủ sở hữu review. Sửa `200` / xóa `204`. Cả hai đều tính lại rating của sản phẩm.
+`404` nếu review không tồn tại hoặc không thuộc về user đang đăng nhập.
 
 ---
 
-## 8. Media (upload ảnh) 👑
+## 8. Media (upload ảnh)
 
-### 👑 POST /admin/media/upload
+> Đã cài đặt (Phase 3). Lưu trên local disk sau interface `StorageService` — xem **ADR-014**.
+
+### 👑 POST /admin/media/upload  (chỉ ADMIN)
 `multipart/form-data`, field `file`. Response `201`:
-`{ "url": "https://cdn/.../abc.jpg", "key": "products/abc.jpg" }`
+```json
+{ "key": "products/0de62baf-fc44-4279-bb70-f964b631e6e0.png",
+  "url": "/api/v1/media/products/0de62baf-fc44-4279-bb70-f964b631e6e0.png" }
+```
+Quy tắc kiểm tra (đều trả `400 VALIDATION_ERROR` nếu vi phạm):
+- Chỉ nhận JPEG/PNG/WEBP, xác định bằng **magic bytes** — đổi đuôi file không qua mặt được.
+- Tối đa 5MB (`app.storage.max-file-size`).
+- Tên file trên disk là UUID do server sinh, không dùng tên client gửi lên.
+
+Upload chỉ trả `key`/`url`; **gắn ảnh vào sản phẩm là bước riêng** (`POST /admin/products/{id}/images`).
+
+### 👑 DELETE /admin/media?key=...  (chỉ ADMIN)
+`key` truyền qua query param vì chứa dấu `/` (path variable sẽ bị cắt). Response `204`.
+
+### 🔓 GET /api/v1/media/{key}
+Trả file ảnh (do Spring ResourceHandler phục vụ). `404` nếu không tồn tại.
 
 ---
 
-## 9. Admin 👑
+## 9. Admin
 
-### 👑 POST /admin/products
-Request:
+> Đã cài đặt (Phase 3). Phân quyền: **STAFF vận hành, ADMIN toàn quyền** — xem **ADR-015** và
+> ma trận đầy đủ trong [PHASE3_SCOPE.md](PHASE3_SCOPE.md). Quy tắc khai báo tập trung ở
+> `common/config/SecurityConfig`, không rải `@PreAuthorize`.
+
+### 9.1 Orders — 👑 STAFF + ADMIN
+
+#### GET /admin/orders
+Query: `?status=&orderCode=&email=&from=&to=&page=0&size=20` (`from`/`to` dạng ISO-8601).
+Response phân trang `AdminOrderSummaryResponse`:
 ```json
-{ "name": "Victor Thruster K", "brandId": 2, "categoryId": 5,
-  "description": "...", "basePrice": 2500000, "salePrice": null, "status": "ACTIVE",
-  "attributes": [ { "key": "weight", "value": "3U" }, { "key": "balance", "value": "head-heavy" } ],
-  "variants": [ { "sku": "TK-BLK-G5", "variantName": "Đen / G5", "stockQuantity": 20 } ],
-  "images": [ { "url": "https://cdn/.../tk.jpg", "isPrimary": true, "sortOrder": 0 } ] }
+{ "id": 6, "orderCode": "BMT-20260809-00006", "status": "COMPLETED",
+  "customerEmail": "an@example.com", "customerName": "Nguyễn An",
+  "totalAmount": 4500000.00, "itemCount": 1, "createdAt": "2026-08-09T05:29:00Z" }
 ```
-Response `201` sản phẩm đầy đủ.
 
-### 👑 PUT /admin/products/{id} · DELETE /admin/products/{id}
-Cập nhật `200` / xóa mềm (đặt `status=HIDDEN`) `204`.
+#### GET /admin/orders/{orderCode}
+Chi tiết đầy đủ: thông tin khách, items (snapshot), snapshot địa chỉ, **danh sách mọi payment
+attempt** (1 đơn có thể nhiều lần thử thanh toán — ADR-008).
 
-### 👑 PUT /admin/products/{id}/variants/{variantId}/stock
-Request: `{ "stockQuantity": 15 }` → Response `200`.
+#### PATCH /admin/orders/{orderCode}/status
+Request: `{ "status": "SHIPPING" }`. Chỉ chấp nhận chuyển trạng thái đúng state machine
+(xem Phụ lục cuối file) → sai thì `422 BUSINESS_RULE`.
 
-### 👑 CRUD /admin/brands · /admin/categories
-Chuẩn REST (POST/PUT/DELETE), body giống phần catalog.
+Chuyển sang **CANCELLED hoặc REFUNDED sẽ HOÀN KHO** (có khóa row `SELECT ... FOR UPDATE`) —
+xem ADR-016.
 
-### 👑 GET /admin/orders
-Query: `?status=&from=&to=&q=<orderCode|email>&page=&size=`. Response phân trang.
+⚠️ `PAID → REFUNDED` **chỉ đổi trạng thái trong DB, KHÔNG gọi API hoàn tiền của VNPay**. Tiền
+phải được hoàn thủ công qua cổng VNPay. Đừng hiểu nhầm là tiền đã về tài khoản khách.
 
-### 👑 PUT /admin/orders/{orderCode}/status
-Request: `{ "status": "SHIPPING" }` — tuân theo state machine hợp lệ.
-Response `200`. Lỗi `422` nếu chuyển trạng thái không hợp lệ.
+### 9.2 Inventory — 👑 STAFF + ADMIN
 
-### 👑 GET /admin/dashboard
-Response `200`:
+#### GET /admin/inventory
+Query: `?q=<sku|tên sản phẩm>&lowStock=true&page=&size=`. `lowStock` lọc theo ngưỡng
+`app.inventory.low-stock-threshold` (mặc định 5).
 ```json
-{ "success": true, "data": {
-  "revenueToday": 12500000, "revenueMonth": 340000000,
-  "ordersPending": 8, "ordersToday": 23,
-  "lowStockVariants": [ { "sku": "NF800-RED-G4", "stock": 0 } ],
-  "topProducts": [ { "productId": 101, "name": "Yonex Nanoflare 800", "sold": 56 } ]
-} }
+{ "variantId": 12, "sku": "TESTP3-BLU-G5", "variantName": "Xanh / G5",
+  "productId": 9, "productName": "Test Racket P3", "stockQuantity": 12, "lowStock": false }
 ```
+
+#### PATCH /admin/inventory/{variantId}
+Request: `{ "delta": 50, "reason": "Nhập hàng" }` — dùng **delta** (cộng/trừ), không set giá trị
+tuyệt đối, để 2 admin thao tác đồng thời không ghi đè nhau. Luôn khóa row khi ghi.
+- `422 BUSINESS_RULE` nếu `delta = 0` hoặc kết quả âm.
+- `reason` hiện **chỉ ghi vào log**, chưa lưu DB (bảng `stock_movements` ngoài phạm vi Phase 3).
+
+### 9.3 Products, Brands, Categories — 👑 GET: STAFF + ADMIN · ghi: chỉ ADMIN
+
+#### GET /admin/products
+Query: `?q=&status=&page=&size=`. Khác bản public: **hiện cả sản phẩm `HIDDEN`**, kèm
+`variantCount` và `totalStock`.
+
+#### GET /admin/products/{id}
+Trả `ProductDetailResponse` giống endpoint public (kèm attributes/variants/images có `id`).
+
+#### POST /admin/products · PUT /admin/products/{id}
+```json
+{ "name": "Victor Thruster K", "slug": "victor-thruster-k", "description": "...",
+  "brandId": 2, "categoryId": 5, "basePrice": 2500000, "salePrice": null, "status": "ACTIVE" }
+```
+`201` / `200`. `409 CONFLICT` nếu trùng slug.
+Variants/attributes/images tạo bằng các endpoint con bên dưới, **không nhét chung vào body này**.
+
+#### DELETE /admin/products/{id}
+**Xóa MỀM**: đặt `status = HIDDEN`, không xóa row — `order_items` tham chiếu `product_variants`
+với `ON DELETE RESTRICT`, xóa cứng sẽ làm vỡ đơn hàng cũ. Response `204`.
+`409` nếu sản phẩm đã ở trạng thái HIDDEN.
+
+Sau khi ẩn: biến mất khỏi `GET /products` và `GET /products/{slug}` (404), và **không thêm vào giỏ
+hay checkout được nữa**.
+
+#### POST/PUT/DELETE /admin/products/{id}/variants[/{variantId}]
+Body: `{ "sku": "TK-BLK-G5", "variantName": "Đen / G5", "priceOverride": null, "stockQuantity": 20 }`.
+- `409` nếu trùng SKU.
+- Xóa: `409` nếu biến thể **đã nằm trong đơn hàng nào đó**.
+
+#### PUT /admin/products/{id}/attributes
+Ghi đè **toàn bộ** bộ key-value: `{ "attributes": { "weight": "4U", "balance": "head-heavy" } }`.
+Cấu trúc key-value là nền tảng cho AI tư vấn Phase 4 — không thay bằng cột cứng.
+
+#### POST /admin/products/{id}/images · DELETE .../images/{imageId} · PATCH .../images/{imageId}/primary
+Body khi thêm: `{ "url": "/api/v1/media/products/abc.png", "sortOrder": 0, "isPrimary": true }`.
+Đặt ảnh đại diện sẽ **tự bỏ cờ primary của các ảnh khác** (DB không có ràng buộc này).
+
+#### CRUD /admin/brands · /admin/categories
+- Brand: `{ "name": "Victor", "slug": "victor", "logoUrl": null, "description": null }`
+- Category: `{ "name": "Vợt cầu lông", "slug": "vot-cau-long", "parentId": null, "sortOrder": 0 }`
+- `409` khi trùng slug, hoặc khi xóa brand/category **đang có sản phẩm** (hoặc danh mục con).
+- `422` khi đặt danh mục làm cha của chính nó / tạo vòng lặp trong cây.
+- Đọc danh sách vẫn dùng endpoint public `GET /brands`, `GET /categories`.
+
+### 9.4 Users — 👑 chỉ ADMIN
+
+| Endpoint | Ghi chú |
+|---|---|
+| `GET /admin/users?q=&page=&size=` | Tìm theo email hoặc họ tên. Không bao giờ trả `passwordHash`. |
+| `GET /admin/users/{id}` | Kèm `orderCount` (danh sách thì `orderCount = null` để tránh N+1). |
+| `PATCH /admin/users/{id}/role` | `{ "role": "STAFF" }` |
+| `PATCH /admin/users/{id}/status` | `{ "active": false }` — khóa/mở khóa tài khoản |
+
+`422 BUSINESS_RULE` nếu ADMIN tự đổi role hoặc tự khóa chính mình.
+
+⚠️ **Khóa tài khoản KHÔNG phải khóa tức thì.** Hệ thống dùng JWT stateless, chưa có cơ chế thu hồi
+token. Khóa chặn được lần **đăng nhập** sau và việc **làm mới token** (`POST /auth/refresh` → 401),
+nhưng access token đã cấp vẫn dùng được tới khi hết hạn (mặc định 1 giờ).
+
+### 9.5 Reviews (kiểm duyệt) — 👑 STAFF + ADMIN
+
+#### DELETE /admin/reviews/{id}
+Xóa review vi phạm của bất kỳ ai, `204`, và tính lại rating sản phẩm.
+Phase 3 chỉ có **xóa cứng** — bảng `reviews` không có cột `status`/`is_hidden` nên chưa ẩn mềm được.
+
+### 9.6 Dashboard — 👑 chỉ ADMIN
+
+#### GET /admin/dashboard/summary
+Query: `?from=&to=` (ISO-8601). Không truyền thì mặc định **30 ngày gần nhất**.
+```json
+{ "from": "2026-07-10T05:29:56Z", "to": "2026-08-09T05:29:56Z",
+  "revenue": 7390000.00, "paidOrderCount": 2,
+  "orderCountByStatus": { "PENDING": 1, "PAID": 1, "SHIPPING": 0, "DELIVERED": 0,
+                          "COMPLETED": 1, "CANCELLED": 3, "REFUNDED": 0 },
+  "lowStockVariantCount": 1 }
+```
+
+#### GET /admin/dashboard/top-products
+Query: `?from=&to=&limit=10` (tối đa 50).
+```json
+[ { "productId": 9, "productName": "Test Racket P3", "quantitySold": 3, "revenue": 4500000.00 } ]
+```
+
+**Cách tính doanh thu**: cộng từ `order_items`/`orders` với **giá snapshot lúc mua**, không join
+sang `products` lấy giá hiện tại. Chỉ tính đơn `PAID/SHIPPING/DELIVERED/COMPLETED`; loại
+`PENDING/CANCELLED/REFUNDED`.
 
 ---
 

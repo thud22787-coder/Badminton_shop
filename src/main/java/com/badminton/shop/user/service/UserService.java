@@ -44,7 +44,12 @@ public class UserService {
     public AddressResponse createAddress(Long userId, AddressRequest request) {
         User user = findUserOrThrow(userId);
 
-        if (request.isDefault()) {
+        List<Address> existing = addressRepository.findByUserIdOrderByIsDefaultDescCreatedAtDesc(userId);
+        // Địa chỉ đầu tiên buộc phải là mặc định, nếu không user sẽ có sổ địa chỉ mà
+        // không địa chỉ nào được đánh dấu mặc định để checkout chọn sẵn.
+        boolean makeDefault = request.isDefault() || existing.isEmpty();
+
+        if (makeDefault) {
             clearExistingDefault(userId);
         }
 
@@ -56,7 +61,7 @@ public class UserService {
                 .district(request.district())
                 .ward(request.ward())
                 .street(request.street())
-                .isDefault(request.isDefault())
+                .isDefault(makeDefault)
                 .build();
 
         return AddressResponse.from(addressRepository.save(address));
@@ -84,7 +89,17 @@ public class UserService {
     @Transactional
     public void deleteAddress(Long userId, Long addressId) {
         Address address = findAddressOrThrow(userId, addressId);
+        boolean wasDefault = address.isDefault();
+
         addressRepository.delete(address);
+
+        // Không để user rơi vào cảnh còn địa chỉ nhưng không cái nào là mặc định.
+        if (wasDefault) {
+            addressRepository.findByUserIdOrderByIsDefaultDescCreatedAtDesc(userId).stream()
+                    .filter(remaining -> !remaining.getId().equals(addressId))
+                    .findFirst()
+                    .ifPresent(remaining -> remaining.setDefault(true));
+        }
     }
 
     private void clearExistingDefault(Long userId) {

@@ -58,8 +58,11 @@ public class PaymentController {
                 .build();
     }
 
-    /** 🔓 Webhook server-to-server — nguồn xác thực duy nhất để cập nhật trạng thái đơn/thanh toán. */
-    @PostMapping("/ipn")
+    /**
+     * 🔓 Webhook server-to-server — nguồn xác thực duy nhất để cập nhật trạng thái đơn/thanh toán.
+     * VNPay gọi IPN bằng GET (query string), không phải POST — phải nhận cả hai.
+     */
+    @RequestMapping(value = "/ipn", method = { RequestMethod.GET, RequestMethod.POST })
     public Map<String, String> ipn(@RequestParam Map<String, String> params) {
         return paymentService.handleIpn(params);
     }

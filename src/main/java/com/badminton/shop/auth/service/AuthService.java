@@ -70,6 +70,9 @@ public class AuthService {
         String email = jwtService.extractEmail(refreshToken);
         User user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new AppException(ErrorCode.UNAUTHENTICATED, "Người dùng không tồn tại"));
+        if (!user.isActive()) {
+            throw new AppException(ErrorCode.UNAUTHENTICATED, "Tài khoản đã bị khóa");
+        }
 
         UserPrincipal principal = new UserPrincipal(user);
         return new TokenPairResponse(

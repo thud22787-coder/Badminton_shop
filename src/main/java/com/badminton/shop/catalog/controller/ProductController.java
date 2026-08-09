@@ -31,7 +31,8 @@ public class ProductController {
             @RequestParam(defaultValue = "20") int size) {
 
         int safeSize = Math.min(Math.max(size, 1), 100); // chặn size quá lớn gây quá tải
-        return ApiResponse.ok(productService.search(q, brand, category, attr, priceMin, priceMax, sort, page, safeSize));
+        int safePage = Math.max(page, 0); // page âm -> PageRequest.of ném IllegalArgumentException (500)
+        return ApiResponse.ok(productService.search(q, brand, category, attr, priceMin, priceMax, sort, safePage, safeSize));
     }
 
     @GetMapping("/{slug}")

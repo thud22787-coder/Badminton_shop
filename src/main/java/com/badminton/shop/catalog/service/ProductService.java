@@ -75,6 +75,11 @@ public class ProductService {
     public ProductDetailResponse getBySlug(String slug) {
         Product product = productRepository.findBySlug(slug)
                 .orElseThrow(() -> AppException.notFound("Không tìm thấy sản phẩm: " + slug));
+        // HIDDEN = admin đã ẩn/xóa mềm sản phẩm -> không cho xem qua URL trực tiếp dù biết slug.
+        // OUT_OF_STOCK vẫn hiển thị bình thường (hết hàng không có nghĩa là ẩn).
+        if (product.getStatus() == ProductStatus.HIDDEN) {
+            throw AppException.notFound("Không tìm thấy sản phẩm: " + slug);
+        }
         return productMapper.toDetail(product);
     }
 

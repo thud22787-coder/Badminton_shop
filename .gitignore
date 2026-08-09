@@ -29,3 +29,6 @@ application-local.yml
 # OS
 .DS_Store
 Thumbs.db
+
+# Ảnh upload lưu trên disk (ADR-014) — không commit
+uploads/

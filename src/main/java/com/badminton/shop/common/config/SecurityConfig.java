@@ -61,11 +61,23 @@ public class SecurityConfig {
                                 "/api/v1/brands", "/api/v1/brands/**",
                                 "/api/v1/categories", "/api/v1/categories/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/*/reviews").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()   // ảnh sản phẩm đã upload
                         .requestMatchers("/api/v1/payments/vnpay/return", "/api/v1/payments/vnpay/ipn").permitAll()
                         .requestMatchers("/api/v1/chat/**").permitAll()   // giai đoạn 2: cho phép khách vãng lai
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
-                        // 👑 chỉ ADMIN/STAFF
-                        .requestMatchers("/api/v1/admin/**").hasAnyRole("ADMIN", "STAFF")
+
+                        // 👑 Ma trận phân quyền admin (ADR-015): STAFF vận hành, ADMIN toàn quyền.
+                        // THỨ TỰ QUAN TRỌNG: rule cụ thể phải đặt TRƯỚC rule /admin/** tổng ở cuối.
+                        // STAFF + ADMIN: xử lý đơn, cập nhật tồn kho, kiểm duyệt review, đọc catalog
+                        .requestMatchers("/api/v1/admin/orders/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers("/api/v1/admin/inventory/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.DELETE, "/api/v1/admin/reviews/**").hasAnyRole("ADMIN", "STAFF")
+                        .requestMatchers(HttpMethod.GET,
+                                "/api/v1/admin/products/**",
+                                "/api/v1/admin/brands/**",
+                                "/api/v1/admin/categories/**").hasAnyRole("ADMIN", "STAFF")
+                        // Còn lại dưới /admin/** (ghi catalog, media, users, dashboard) chỉ ADMIN
+                        .requestMatchers("/api/v1/admin/**").hasRole("ADMIN")
                         // 🔐 còn lại phải đăng nhập
                         .anyRequest().authenticated()
                 )

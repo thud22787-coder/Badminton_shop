@@ -3,6 +3,7 @@ package com.badminton.shop.order.service;
 import com.badminton.shop.cart.entity.Cart;
 import com.badminton.shop.cart.entity.CartItem;
 import com.badminton.shop.cart.repository.CartRepository;
+import com.badminton.shop.catalog.entity.ProductStatus;
 import com.badminton.shop.catalog.entity.ProductVariant;
 import com.badminton.shop.catalog.repository.ProductVariantRepository;
 import com.badminton.shop.catalog.util.PriceCalculator;
@@ -90,6 +91,12 @@ public class OrderService {
             ProductVariant variant = variantRepository.findByIdForUpdate(cartItem.getVariant().getId())
                     .orElseThrow(() -> AppException.notFound("Không tìm thấy biến thể sản phẩm"));
 
+            // Sản phẩm có thể bị admin ẩn SAU khi khách đã bỏ vào giỏ -> chặn ngay tại checkout.
+            if (variant.getProduct().getStatus() == ProductStatus.HIDDEN) {
+                throw AppException.businessRule(
+                        "Sản phẩm \"" + variant.getProduct().getName() + "\" không còn được bán"
+                                + " — vui lòng xóa khỏi giỏ hàng");
+            }
             if (variant.getStockQuantity() < cartItem.getQuantity()) {
                 throw AppException.businessRule(
                         "Sản phẩm \"" + variant.getProduct().getName() + " - " + variant.getVariantName()
