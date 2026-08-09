@@ -3,11 +3,14 @@
 > **File này PHẢI được cập nhật sau mỗi task lớn** (xong 1 module, fix 1 bug đáng kể, hoàn thành
 > 1 phase). Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
 >
-> Cập nhật lần cuối: **2026-08-09** — **HOÀN THÀNH PHASE 3** (`review/`, `media/`, `admin/`) +
-> toàn bộ "Đợt 2" fix từ đợt review code + **bộ test tự động đầu tiên của repo (20 test)**.
-> Tất cả đã verify chạy thật qua Docker + curl.
-> Cùng ngày, trước đó: chốt phạm vi Phase 3 (ADR-014, ADR-015) rồi review code Phase 1+2 và sửa
-> 9 bug (xem "Fixes 2026-08-09").
+> Cập nhật lần cuối: **2026-08-09** — **Module `ai/` (gateway chat, Phase 4) đã code xong** —
+> xem "Phase 4 — AI Chatbot Gateway" bên dưới. AI Service Python vẫn CHƯA tồn tại; gọi
+> `POST /chat/sessions/{id}/messages` khi chưa có AI Service trả `503 SERVICE_UNAVAILABLE`
+> (đã verify bằng service giả).
+> Cùng ngày, trước đó: **HOÀN THÀNH PHASE 3** (`review/`, `media/`, `admin/`) + toàn bộ "Đợt 2"
+> fix từ đợt review code + bộ test tự động đầu tiên của repo (20 test) — tất cả đã verify chạy
+> thật qua Docker + curl. Trước đó nữa: chốt phạm vi Phase 3 (ADR-014, ADR-015) rồi review code
+> Phase 1+2 và sửa 9 bug (xem "Fixes 2026-08-09").
 > Lần trước: 2026-08-08 — hoàn thành Phase 2 (cart/order/payment) và tạo bộ tài liệu context.
 
 ## Git — trạng thái nhánh
@@ -17,7 +20,8 @@
 | `main` | Chưa merge gì — vẫn là commit ban đầu (chỉ có `README.md` stub) | — |
 | `phase-1-foundation` | Đã push lên `origin`, **chưa merge vào `main`** | Nền tảng: `common/`, `auth/`, `user/`, `catalog/`, Flyway V1–V8, `docs/API.md` |
 | `phase-2-cart-order-payment` | Đã push lên `origin`, **chưa merge vào `main`** (dựa trên `phase-1-foundation`) | `cart/`, `order/`, `payment/` + refactor (`PriceCalculator`, `ImageResolver`, `PageResponse` chuyển sang `common.dto`) |
-| `phase-3-review-media-admin` | **Branch hiện tại**, chưa push, chưa merge (dựa trên `phase-2-cart-order-payment`) | `review/`, `media/`, `admin/` + fix từ đợt review code Phase 1+2 + bộ test đầu tiên |
+| `phase-3-review-media-admin` | Đã push lên `origin`, chưa merge (dựa trên `phase-2-cart-order-payment`) | `review/`, `media/`, `admin/` + fix từ đợt review code Phase 1+2 + bộ test đầu tiên |
+| `phase-4-ai-gateway` | **Branch hiện tại**, chưa push, chưa merge (dựa trên `phase-3-review-media-admin`) | `ai/` — gateway chat AI (chat_sessions/chat_messages, forward sang AI Service, validate productId) |
 
 **Chưa có Pull Request nào được tạo trên GitHub** — cả 2 nhánh chỉ mới push, GitHub gợi ý link tạo
 PR nhưng chưa dùng.
@@ -116,15 +120,47 @@ Test tích hợp cần **Docker MySQL đang chạy** (`docker compose up -d`). C
 mà `application.yml` yêu cầu (`JWT_SECRET`, `VNPAY_*`, `STORAGE_LOCAL_PATH`), không ghi đè cấu
 trúc config chính.
 
+### Phase 4 — AI Chatbot Gateway (2026-08-09, branch `phase-4-ai-gateway`)
+
+Chỉ phần **gateway phía Spring Boot** — đúng phạm vi ADR-006 (AI Service Python là service
+riêng, nằm ngoài repo này, **CHƯA tồn tại**). Gateway không gọi Claude API, không embedding,
+không vector search.
+
+| Việc | Nội dung |
+|---|---|
+| `ai/entity`, `ai/repository` | `ChatSession`, `ChatMessage` dùng thật bảng `chat_sessions`/`chat_messages` (Flyway V6, trước đây chỉ có schema) |
+| `ai/client/AiServiceClient` | `RestClient` gọi `POST {base-url}/api/v1/rag/answer` — hợp đồng nội bộ, xem ADR-018. Mọi lỗi mạng/HTTP quy về `AppException(SERVICE_UNAVAILABLE)` |
+| `ai/service/ChatService` | Tạo phiên (cho phép ẩn danh), gửi tin nhắn + lưu lịch sử, **validate `productId`** AI trả về đối chiếu DB thật (loại id không tồn tại/`HIDDEN`, giữ thứ tự AI xếp hạng) |
+| `ai/controller/ChatController` | `POST /chat/sessions`, `POST /chat/sessions/{id}/messages` (🔓/🔐), `GET /chat/sessions/{id}/messages` (🔐, chỉ chủ phiên) |
+| `ErrorCode.SERVICE_UNAVAILABLE` | Mã lỗi mới → HTTP 503, để client phân biệt "AI tạm thời không dùng được" với lỗi hệ thống thật |
+| `SecurityConfig` | Rule `GET /chat/sessions/*/messages` → `authenticated()` đặt TRƯỚC rule `permitAll` tổng của `/chat/**` |
+
+**Đã verify chạy thật** (Docker MySQL + AI Service giả bằng Python `http.server`):
+- Tạo phiên ẩn danh (`user_id NULL`) và phiên có đăng nhập — cả hai đều 201.
+- Gửi tin nhắn khi AI Service **chưa chạy** → 503 có thông báo rõ, fail nhanh (~0.1s), tin nhắn
+  của user vẫn được lưu vào `chat_messages`.
+- **Validate `productId`**: AI Service giả trả về 4 id (1 hợp lệ, 1 không tồn tại, 1 sản phẩm
+  `HIDDEN`, 1 hợp lệ) → gateway chỉ lưu và trả về 2 id hợp lệ, log WARN cảnh báo số id bị loại.
+- **Lịch sử tích lũy đúng**: dùng AI Service giả echo lại `history` nhận được — xác nhận 3 lượt
+  liên tiếp có history 0 → 2 → 4 phần tử, đúng thứ tự cũ→mới, câu hỏi hiện tại không bị lặp vào
+  history.
+- **Phân quyền lịch sử** đủ 4 nhánh: chủ phiên đọc được (200), user khác bị 404 (không lộ tồn
+  tại), không token bị 401, phiên ẩn danh không đọc lại được dù đã đăng nhập (404).
+
+**Ngoài phạm vi Phase 4 lần này** (đã hỏi và chốt với người dùng trước khi code):
+- AI Service Python (FastAPI + RAG + Claude API) — repo/service riêng, chưa dựng.
+- Vector DB Qdrant — đã chốt lựa chọn (ADR-017) nhưng chưa triển khai, không ảnh hưởng gateway.
+- Streaming SSE — API.md từng đề xuất, **không làm** ở đợt này (xem note cuối ADR-018).
+
 ## In Progress
 
 - Không có task nào đang dang dở trong code tại thời điểm viết tài liệu này.
-- Vừa hoàn thành: **Phase 3 đầy đủ** — xem mục "Phase 3 — hoàn thành 2026-08-09" bên dưới.
+- Vừa hoàn thành: **Phase 4 gateway** — xem mục "Phase 4 — AI Chatbot Gateway" ở trên.
 
 ## Not Started
 
-- **Phase 4**: module `ai` (gateway gọi AI Service), AI Service (Python, RAG) — schema
-  `chat_sessions`/`chat_messages` đã có (Flyway V6), chưa có code Java lẫn AI Service.
+- **AI Service (Python/FastAPI + RAG)**: chưa có repo, chưa embedding, chưa vector DB. Vector DB
+  đã chốt là Qdrant (ADR-017) nhưng chưa cài đặt gì.
 - **Frontend React**: chưa bắt đầu, không nằm trong repo này.
 - Merge 2 nhánh hiện tại vào `main` (chưa được yêu cầu/xác nhận).
 - Redis: có cấu hình connection nhưng chưa dùng cho bất kỳ mục đích gì (cache, session, giỏ hàng).
@@ -183,18 +219,20 @@ Chưa có test tự động nào trong repo (`src/test` không tồn tại).
 
 ## Next Tasks (đề xuất, chưa xác nhận với người dùng)
 
-1. Merge `phase-1-foundation` + `phase-2-cart-order-payment` (giờ đã chứa cả Phase 3) vào `main`
-   (cần xác nhận trước khi làm — hành động ảnh hưởng lịch sử git chung). Cân nhắc tách Phase 3
-   thành branch riêng `phase-3-review-media-admin` cho đúng quy ước đặt tên các phase trước.
-2. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất (giá, chữ ký, checkout, IPN).
+1. Merge `phase-1-foundation` + `phase-2-cart-order-payment` + `phase-3-review-media-admin` +
+   `phase-4-ai-gateway` vào `main` (cần xác nhận trước khi làm — hành động ảnh hưởng lịch sử git
+   chung). `main` hiện vẫn chỉ có `README.md` stub.
+2. **Dựng AI Service (Python/FastAPI)** — repo/service riêng theo ADR-006, chưa bắt đầu. Cần
+   trước khi chat trả lời được thật: Qdrant (ADR-017) + pipeline embedding sản phẩm + gọi Claude
+   API + implement đúng hợp đồng `POST /api/v1/rag/answer` (ADR-018, xem `AiAnswerRequest`/
+   `AiAnswerResponse` trong `ai/client/dto/`). Gateway phía Spring Boot đã sẵn sàng, không cần
+   sửa gì thêm khi AI Service lên.
+3. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất (giá, chữ ký, checkout, IPN).
    Chưa có test nào cho module `admin/` (state machine đơn hàng, điều chỉnh tồn kho, phân quyền
-   STAFF/ADMIN) và `review/` (tính lại rating) — hiện chỉ verify thủ công bằng curl.
-3. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
+   STAFF/ADMIN), `review/` (tính lại rating), hay `ai/` (validate productId, phân quyền lịch sử)
+   — hiện chỉ verify thủ công bằng curl.
+4. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
    review — cả ba đều cần migration V9 và đang nằm ngoài phạm vi đã chốt.
-4. Hoặc: bắt đầu Phase 4 (AI/RAG) — cần quyết định trước khi code (chọn vector DB, embedding
-   model — xem ARCHITECTURE.md § RAG architecture, còn nhiều lựa chọn CHƯA chốt). Lưu ý
-   `SecurityConfig` đang permitAll `/api/v1/chat/**` dù chưa có code nào — phải xem lại rule này
-   ngay khi bắt đầu module `ai/`.
 
 **Quan trọng:** Không tự ý chọn giữa các hướng trên — hỏi người dùng trước khi bắt đầu task lớn
 tiếp theo nếu chưa được chỉ định rõ.

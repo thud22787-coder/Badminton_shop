@@ -63,7 +63,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/products/*/reviews").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/media/**").permitAll()   // ảnh sản phẩm đã upload
                         .requestMatchers("/api/v1/payments/vnpay/return", "/api/v1/payments/vnpay/ipn").permitAll()
-                        .requestMatchers("/api/v1/chat/**").permitAll()   // giai đoạn 2: cho phép khách vãng lai
+                        // Chat: khách vãng lai được tạo phiên và nhắn tin (chat_sessions.user_id NULL),
+                        // nhưng ĐỌC LẠI lịch sử thì phải đăng nhập và đúng chủ phiên (xem ChatService).
+                        // Rule authenticated phải đặt TRƯỚC rule permitAll tổng của /chat/**.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/chat/sessions/*/messages").authenticated()
+                        .requestMatchers("/api/v1/chat/**").permitAll()
                         .requestMatchers("/swagger-ui/**", "/swagger-ui.html", "/v3/api-docs/**").permitAll()
 
                         // 👑 Ma trận phân quyền admin (ADR-015): STAFF vận hành, ADMIN toàn quyền.

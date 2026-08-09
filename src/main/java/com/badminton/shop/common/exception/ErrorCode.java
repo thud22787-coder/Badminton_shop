@@ -12,7 +12,10 @@ public enum ErrorCode {
     NOT_FOUND(HttpStatus.NOT_FOUND),
     CONFLICT(HttpStatus.CONFLICT),
     BUSINESS_RULE(HttpStatus.UNPROCESSABLE_ENTITY),
-    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR);
+    INTERNAL_ERROR(HttpStatus.INTERNAL_SERVER_ERROR),
+
+    /** Dịch vụ phụ thuộc bên ngoài không phản hồi (VD: AI Service chưa chạy) — lỗi tạm thời. */
+    SERVICE_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE);
 
     private final HttpStatus status;
 

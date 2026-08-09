@@ -260,3 +260,49 @@
   - Để admin tự điều chỉnh kho thủ công qua `PATCH /admin/inventory/{variantId}` — bác vì dựa vào
     trí nhớ con người cho một việc máy làm được chính xác, và dễ quên đúng lúc bận.
 - **Status:** Accepted
+
+---
+
+### ADR-017
+- **Date:** 2026-08-09
+- **Decision:** Vector DB cho AI Service (Phase 4) là **Qdrant**, chạy như một service trong
+  `docker-compose.yml` khi bắt đầu dựng AI Service. **Chưa triển khai** — đây là quyết định chốt
+  trước để không treo, không phải mô tả thứ đã tồn tại.
+- **Reason:** Qdrant sinh ra để làm vector search, client Python gọn, và lọc metadata (giá, tồn
+  kho, thương hiệu) tốt — hợp với **hybrid search** đã chốt trong ARCHITECTURE.md (lọc cứng bằng
+  metadata + tìm ngữ nghĩa bằng vector). Thêm 1 service vào compose đã có sẵn MySQL/Redis là chi
+  phí nhỏ.
+- **Alternatives:**
+  - pgvector — phải chạy thêm một Postgres bên cạnh MySQL chỉ để chứa vector: hai hệ CSDL khác
+    nhau cho cùng 1 ứng dụng, trong khi dữ liệu nghiệp vụ vẫn nằm ở MySQL nên lợi thế "join được
+    metadata" gần như không dùng tới.
+  - Nhét vector vào MySQL — bác vì MySQL 8.4 không có kiểu vector và không có ANN index.
+- **Status:** Accepted
+- **Note:** Quyết định này KHÔNG ảnh hưởng module `ai/` phía Spring Boot: theo ADR-006 gateway
+  không đụng tới vector DB. Đổi Qdrant sang thứ khác chỉ cần ADR mới, không phải sửa backend.
+
+---
+
+### ADR-018
+- **Date:** 2026-08-09
+- **Decision:** Hợp đồng nội bộ gateway ↔ AI Service là **`POST /api/v1/rag/answer`** với body
+  `{ sessionId, message, history[] }` → `{ answer, productIds[], tokenUsage }`. Gateway **không
+  tin `productIds`**: phải đối chiếu DB, loại id không tồn tại và sản phẩm `HIDDEN`, giữ nguyên
+  thứ tự xếp hạng của AI; chỉ id đã lọc mới được lưu vào `chat_messages.retrieved_product_ids`.
+  Mọi lỗi khi gọi AI Service quy về `503 SERVICE_UNAVAILABLE` (mã lỗi mới thêm vào `ErrorCode`),
+  không để bung thành 500.
+- **Reason:** LLM có thể trả về productId không tồn tại hoặc sản phẩm đã ngừng bán; nếu gateway
+  chuyển thẳng cho frontend thì khách bấm vào sẽ ra trang 404, hoặc tệ hơn là được tư vấn mua
+  hàng shop không còn bán. Ranh giới "AI đề xuất — backend kiểm chứng" phải nằm ở gateway vì đây
+  là nơi duy nhất có DB thật. Tách riêng mã 503 để frontend phân biệt được "trợ lý tạm thời không
+  dùng được" (hiện thông báo nhẹ nhàng, giữ nguyên giỏ hàng) với lỗi hệ thống thật.
+- **Alternatives:**
+  - Tin thẳng `productIds` từ AI Service và để AI Service tự bảo đảm tính hợp lệ — bác vì đẩy ràng
+    buộc dữ liệu ra khỏi nơi sở hữu dữ liệu; AI Service chỉ có bản sao embedding, có thể cũ.
+  - Cho AI Service tự truy vấn MySQL — bác vì phá ranh giới service (2 service cùng ghi/đọc trực
+    tiếp 1 DB), và trái ADR-006.
+  - Trả 500 khi AI Service chết — bác vì client không phân biệt được lỗi tạm thời với lỗi thật.
+- **Status:** Accepted
+- **Note:** Streaming SSE (API.md từng ghi là "khuyến nghị") **không làm ở đợt này** — trả một lần
+  cho đơn giản và giữ đúng envelope `ApiResponse`. Muốn streaming thì cần ADR mới vì SSE không bọc
+  được trong envelope.

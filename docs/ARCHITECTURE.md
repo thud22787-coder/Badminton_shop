@@ -69,7 +69,7 @@ com.badminton.shop
 ├── review/          # ❌ chưa code (Phase 3)
 ├── media/           # ❌ chưa code (Phase 3)
 ├── admin/           # ❌ chưa code (Phase 3)
-└── ai/              # ❌ chưa code (Phase 4) — gateway gọi AI Service ngoài
+└── ai/              # ✅ gateway đã code (Phase 4) — AI Service Python vẫn CHƯA có
 ```
 
 **Luồng 1 request điển hình:**
@@ -115,10 +115,12 @@ không tự sinh schema).
   bị khóa tài khoản) → cần thêm Redis blacklist theo `jti`, đây là việc CHƯA làm, không phải đã
   làm rồi bị lỗi.
 
-## AI Chatbot Architecture (dự kiến — CHƯA XÂY DỰNG)
+## AI Chatbot Architecture
 
-> Toàn bộ mục này là **thiết kế**, chưa có dòng code nào trong repo hiện tại. Khi bắt đầu code
-> Phase 4, đọc lại mục này, xác nhận vẫn còn đúng, rồi mới code — không giả định nó đã tồn tại.
+> **Trạng thái 2026-08-09:** module `ai/` (gateway phía Spring Boot) **ĐÃ code xong**.
+> **AI Service Python vẫn CHƯA tồn tại** — chưa có repo, chưa có vector DB, chưa có pipeline
+> embedding. Gọi API chat khi AI Service chưa chạy sẽ trả `503 SERVICE_UNAVAILABLE` kèm thông
+> báo tiếng Việt, không phải 500.
 
 Nguyên tắc: AI Service là **service riêng biệt** (dự kiến Python/FastAPI), KHÔNG nhét logic AI
 vào Spring Boot monolith. Spring Boot đóng vai trò **gateway**: nhận request từ frontend, forward
@@ -155,8 +157,33 @@ Lưu ý quan trọng đã thống nhất trước:
 4. Đồng bộ dữ liệu sản phẩm → Vector DB: khi `products`/`product_attributes` thay đổi, cần
    pipeline re-embed (cron batch cho MVP, event-driven cho production) — CHƯA xây dựng.
 
-Bảng `chat_sessions`, `chat_messages` (Flyway V6) **đã tạo sẵn schema** để không phải refactor
-khi tới Phase 4, nhưng hiện KHÔNG có entity/repository/service Java nào dùng 2 bảng này.
+Bảng `chat_sessions`, `chat_messages` (Flyway V6) đã có entity/repository/service Java sử dụng
+thật từ 2026-08-09 (module `ai/`).
+
+### Hợp đồng nội bộ gateway ↔ AI Service (ADR-018)
+
+Gateway gọi **`POST {app.ai-service.base-url}/api/v1/rag/answer`** — endpoint nội bộ, KHÔNG
+public ra internet, không dùng envelope `ApiResponse` (đây là hợp đồng service-to-service):
+
+```jsonc
+// Request  (gateway -> AI Service)
+{ "sessionId": 4,
+  "message": "Tôi mới chơi, thích đập cầu, ngân sách 3 triệu",
+  "history": [ { "role": "USER", "content": "..." },
+               { "role": "ASSISTANT", "content": "..." } ] }   // cũ -> mới, tối đa 20 lượt
+
+// Response (AI Service -> gateway)
+{ "answer": "...", "productIds": [12, 34], "tokenUsage": 350 }
+```
+
+Quy tắc gateway BẮT BUỘC giữ (đã cài đặt trong `ai/service/ChatService`):
+
+- **Không tin `productIds`**: đối chiếu DB, loại id không tồn tại và sản phẩm `HIDDEN`, giữ
+  nguyên thứ tự xếp hạng của AI. Chỉ id đã lọc mới được lưu vào `chat_messages.retrieved_product_ids`
+  và trả cho client — model không thể "bịa" ra sản phẩm không bán.
+- **Mọi lỗi gọi AI Service** (timeout, connection refused, body sai) → `503 SERVICE_UNAVAILABLE`,
+  có log đầy đủ. Không để bung thành 500.
+- Timeout đọc mặc định 60s (`app.ai-service.read-timeout-ms`) vì AI Service còn retrieval + LLM.
 
 ## Data Flow
 
@@ -244,5 +271,5 @@ nguồn đáng tin cậy.
   ASC); có thể chuyển sang sort theo `COALESCE(sale_price, base_price)` giống cách lọc khoảng giá
   đã làm trong `ProductSpecifications`.
 - **Redis blacklist cho JWT** (`jti`) nếu cần thu hồi token tức thời.
-- **AI module (`ai/`)** và **Vector DB**: schema `chat_sessions`/`chat_messages` đã có sẵn từ
-  Flyway V6, chờ Phase 4.
+- **Vector DB (Qdrant — ADR-017)** và **AI Service Python**: chưa dựng. Module `ai/` phía Spring
+  Boot đã xong và sẽ hoạt động ngay khi AI Service lên, không cần sửa gateway.

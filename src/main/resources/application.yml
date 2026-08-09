@@ -50,6 +50,13 @@ app:
     max-file-size: ${STORAGE_MAX_FILE_SIZE:5242880}   # 5MB, tính bằng byte (ADR-014)
   inventory:
     low-stock-threshold: ${INVENTORY_LOW_STOCK_THRESHOLD:5}
+  ai-service:
+    # AI Service (Python/FastAPI) là service RIÊNG, chưa có trong repo này (ADR-006).
+    # Chưa chạy service đó thì API chat trả 503 kèm thông báo rõ ràng, không phải 500.
+    base-url: ${AI_SERVICE_URL:http://localhost:8000}
+    connect-timeout-ms: ${AI_SERVICE_CONNECT_TIMEOUT_MS:3000}
+    read-timeout-ms: ${AI_SERVICE_READ_TIMEOUT_MS:60000}
+    history-limit: ${AI_SERVICE_HISTORY_LIMIT:20}
   cors:
     allowed-origins: ${CORS_ORIGINS:http://localhost:5173}
   frontend:

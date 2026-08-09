@@ -488,39 +488,91 @@ sang `products` lấy giá hiện tại. Chỉ tính đơn `PAID/SHIPPING/DELIVE
 
 ---
 
-## 10. AI Chatbot (giai đoạn 2)
+## 10. AI Chatbot
 
-> Spring Boot là **gateway**: nhận request, gọi AI Service (FastAPI) nội bộ, lưu `chat_messages`, trả về client. Client có thể dùng SSE/WebSocket để stream.
+> **Đã cài đặt (Phase 4) phần gateway.** Spring Boot chỉ nhận request, lưu `chat_sessions`/
+> `chat_messages`, gọi AI Service (Python/FastAPI) qua HTTP nội bộ, kiểm chứng `productId` trả về,
+> rồi trả kết quả — **không gọi Claude API, không embedding, không vector search** (ADR-006).
+>
+> ⚠️ **AI Service Python CHƯA tồn tại.** Ba endpoint dưới đây chạy được ngay, nhưng gửi tin nhắn
+> khi chưa có AI Service sẽ trả `503 SERVICE_UNAVAILABLE` — xem cuối mục.
 
 ### 🔓/🔐 POST /chat/sessions
-Tạo phiên chat (có thể ẩn danh). Response `201`: `{ "sessionId": 8891 }`
+Tạo phiên chat. Body **tùy chọn**; không truyền thì `channel = WEB`.
+
+Request (tùy chọn): `{ "channel": "WEB" }` — `WEB` hoặc `MOBILE`.
+
+Response `201`:
+```json
+{ "sessionId": 4, "channel": "WEB", "createdAt": "2026-08-09T06:03:47Z" }
+```
+Có token thì phiên gắn với user; không token thì `chat_sessions.user_id = NULL` (khách vãng lai).
 
 ### 🔓/🔐 POST /chat/sessions/{sessionId}/messages
-Request: `{ "content": "Tôi mới chơi, thích đập cầu, ngân sách 1.5 triệu" }`
+Request: `{ "content": "Tôi mới chơi, thích đập cầu, ngân sách 3 triệu" }` — bắt buộc, tối đa
+2000 ký tự.
+
 Response `200`:
 ```json
-{ "success": true, "data": {
-  "role": "ASSISTANT",
-  "content": "Với người mới thích tấn công và ngân sách 1.5 triệu, mình gợi ý...",
+{ "role": "ASSISTANT",
+  "content": "Với người mới thích tấn công và ngân sách 3 triệu, mình gợi ý...",
   "recommendedProducts": [
-    { "id": 210, "name": "Victor Brave Sword 12", "slug": "victor-brave-sword-12",
-      "salePrice": 1450000, "primaryImage": "https://cdn/.../bs12.jpg", "ratingAvg": 4.6 }
-  ]
-} }
+    { "id": 12, "name": "Victor Brave Sword 12", "slug": "victor-brave-sword-12",
+      "brand": { "id": 3, "name": "Victor", "slug": "victor" },
+      "basePrice": 1600000.00, "salePrice": 1450000.00,
+      "ratingAvg": 4.60, "ratingCount": 18,
+      "primaryImage": "/api/v1/media/products/bs12.png", "status": "ACTIVE" } ] }
 ```
-> `recommendedProducts` lấy từ `retrieved_product_ids` mà RAG trả về → frontend render card sản phẩm.
+
+`recommendedProducts` dùng đúng `ProductSummaryResponse` như `GET /products`, nên frontend render
+lại được card sản phẩm y hệt trang danh sách.
+
+**Gateway KHÔNG tin danh sách `productId` do AI trả về** (ADR-018): id không tồn tại hoặc sản phẩm
+`HIDDEN` bị loại bỏ, thứ tự xếp hạng của AI được giữ nguyên, và chỉ id đã lọc mới lưu vào
+`chat_messages.retrieved_product_ids`. Số id bị loại được ghi vào log ở mức WARN.
+
+Lỗi: `404` nếu phiên không tồn tại (hoặc là phiên của user khác), `400` nếu `content` rỗng/quá dài,
+`503` nếu AI Service không phản hồi.
 
 ### 🔐 GET /chat/sessions/{sessionId}/messages
-Lịch sử hội thoại (phân trang, `sort=createdAt,asc`).
+Lịch sử hội thoại, phân trang, thứ tự **cũ → mới** (`?page=0&size=50`, tối đa 100).
 
-### Streaming (khuyến nghị)
-`GET /chat/sessions/{sessionId}/stream?message=...` với `Accept: text/event-stream` (SSE):
+```json
+{ "content": [
+    { "id": 3, "role": "USER", "content": "Tôi mới chơi...",
+      "retrievedProductIds": null, "createdAt": "2026-08-09T06:05:20Z" },
+    { "id": 4, "role": "ASSISTANT", "content": "Với người mới...",
+      "retrievedProductIds": [12, 34], "createdAt": "2026-08-09T06:05:25Z" }
+  ], "page": 0, "size": 50, "totalElements": 2, "totalPages": 1 }
 ```
-event: token   data: {"delta": "Với "}
-event: token   data: {"delta": "người mới "}
-event: products data: {"products": [ ... ]}
-event: done    data: {}
+
+**Quy tắc truy cập** (khác với 2 endpoint trên):
+- Bắt buộc đăng nhập → `401` nếu không có token.
+- Chỉ chủ phiên đọc được → `404` (không phải 403) nếu là phiên của người khác, để không lộ sự tồn
+  tại của phiên đó.
+- **Phiên của khách vãng lai (`user_id = NULL`) không đọc lại được** → `404`, kể cả khi đã đăng
+  nhập: không có chủ sở hữu để đối chiếu quyền.
+
+⚠️ **Hạn chế đã biết của chat ẩn danh:** `sessionId` là số tuần tự nên đoán được, và phiên ẩn danh
+không có chủ sở hữu — người khác *gửi thêm tin nhắn* vào phiên ẩn danh của bạn được (chỉ *đọc* mới
+bị chặn). Chấp nhận ở giai đoạn này vì nội dung là tư vấn mua vợt, không nhạy cảm. Muốn chặn hẳn thì
+cần token phiên ẩn danh — đó là thay đổi thiết kế, cần ADR mới.
+
+### Khi AI Service chưa chạy
+```json
+{ "success": false, "data": null,
+  "error": { "code": "SERVICE_UNAVAILABLE",
+             "message": "Trợ lý AI hiện không phản hồi, vui lòng thử lại sau" },
+  "timestamp": "2026-08-09T06:03:58Z" }
 ```
+HTTP `503`. Mọi lỗi gọi AI Service (timeout, connection refused, body sai định dạng) đều quy về mã
+này — client phân biệt được "trợ lý tạm thời hỏng" với lỗi hệ thống thật (`500 INTERNAL_ERROR`).
+Tin nhắn của người dùng **vẫn đã được lưu** vào `chat_messages` trước khi gọi AI Service.
+
+### Streaming (CHƯA làm)
+Bản nháp trước của tài liệu này đề xuất `GET /chat/sessions/{id}/stream` bằng SSE. **Không cài đặt ở
+Phase 4** — trả một lần cho đơn giản và giữ đúng envelope `ApiResponse` (SSE không bọc được trong
+envelope). Xem note ở cuối ADR-018.
 
 ---
 
