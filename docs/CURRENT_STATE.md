@@ -4,7 +4,8 @@
 > 1 phase). Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
 >
 > Cập nhật lần cuối: **2026-08-09** — **HOÀN THÀNH PHASE 3** (`review/`, `media/`, `admin/`) +
-> toàn bộ "Đợt 2" fix từ đợt review code. Tất cả đã verify chạy thật qua Docker + curl.
+> toàn bộ "Đợt 2" fix từ đợt review code + **bộ test tự động đầu tiên của repo (20 test)**.
+> Tất cả đã verify chạy thật qua Docker + curl.
 > Cùng ngày, trước đó: chốt phạm vi Phase 3 (ADR-014, ADR-015) rồi review code Phase 1+2 và sửa
 > 9 bug (xem "Fixes 2026-08-09").
 > Lần trước: 2026-08-08 — hoàn thành Phase 2 (cart/order/payment) và tạo bộ tài liệu context.
@@ -15,7 +16,8 @@
 |---|---|---|
 | `main` | Chưa merge gì — vẫn là commit ban đầu (chỉ có `README.md` stub) | — |
 | `phase-1-foundation` | Đã push lên `origin`, **chưa merge vào `main`** | Nền tảng: `common/`, `auth/`, `user/`, `catalog/`, Flyway V1–V8, `docs/API.md` |
-| `phase-2-cart-order-payment` | Đã push lên `origin`, **branch hiện tại**, **chưa merge vào `main`** (dựa trên `phase-1-foundation`) | `cart/`, `order/`, `payment/` + refactor (`PriceCalculator`, `ImageResolver`, `PageResponse` chuyển sang `common.dto`) |
+| `phase-2-cart-order-payment` | Đã push lên `origin`, **chưa merge vào `main`** (dựa trên `phase-1-foundation`) | `cart/`, `order/`, `payment/` + refactor (`PriceCalculator`, `ImageResolver`, `PageResponse` chuyển sang `common.dto`) |
+| `phase-3-review-media-admin` | **Branch hiện tại**, chưa push, chưa merge (dựa trên `phase-2-cart-order-payment`) | `review/`, `media/`, `admin/` + fix từ đợt review code Phase 1+2 + bộ test đầu tiên |
 
 **Chưa có Pull Request nào được tạo trên GitHub** — cả 2 nhánh chỉ mới push, GitHub gợi ý link tạo
 PR nhưng chưa dùng.
@@ -49,7 +51,7 @@ PR nhưng chưa dùng.
 - [x] Bug đã fix trong lúc test: `CartItem.id` trả `null` khi vừa thêm mới (dựa cascade thay vì
       save trực tiếp)
 
-### Phase 3 — Review, Media, Admin (2026-08-09, trên branch `phase-2-cart-order-payment`)
+### Phase 3 — Review, Media, Admin (2026-08-09, branch `phase-3-review-media-admin`)
 
 Phạm vi chốt tại [PHASE3_SCOPE.md](PHASE3_SCOPE.md), hợp đồng API tại [API.md](API.md) § 7–9.
 **Không cần migration mới** (V5/V6 đã dựng sẵn từ trước) — vẫn dừng ở V1–V8.
@@ -86,6 +88,33 @@ verify: STAFF `POST /admin/products` → 403, `GET /admin/users` → 403, `GET /
   dấu `/` nếu thiếu.
 - Entity con mới thêm (variant/ảnh) bị `id = null` trong response nếu map trước khi flush —
   đúng lớp lỗi `CartItem.id` đã gặp ở Phase 2. Đã thêm `flush()` trước khi build DTO.
+
+### Bộ test tự động (2026-08-09) — 20 test, `mvn test` xanh
+
+Trước hôm nay repo **không có test nào** (`src/test` không tồn tại). Đã thêm 4 class phủ đúng
+những chỗ sai là mất tiền hoặc bán vượt kho:
+
+| Class | Loại | Nội dung |
+|---|---|---|
+| `PriceCalculatorTest` | unit thuần | 3 nhánh giá (override > sale > base) + `priceOverride = 0` không được coi như chưa đặt giá |
+| `VNPayServiceTest` | unit thuần | Round-trip ký ↔ verify, số tiền nhân 100, sửa số tiền sau khi ký bị từ chối, thiếu/sai chữ ký bị từ chối |
+| `OrderServiceCheckoutTest` | tích hợp, MySQL thật | Trừ kho + snapshot giá + xóa giỏ, ngưỡng miễn phí ship, **rollback toàn bộ khi hết hàng giữa chừng**, giỏ rỗng, sản phẩm bị ẩn sau khi vào giỏ |
+| `PaymentServiceIpnTest` | tích hợp, MySQL thật | IPN thành công, **gửi lại lần 2 không xử lý lại** (RspCode 02, không ghi đè `paidAt`), chữ ký sai → 97, sai số tiền → 04, thất bại → FAILED nhưng đơn vẫn PENDING, tiền về đơn đã hủy không lật đơn sang PAID |
+
+**Hai điểm về cách viết test, đừng sửa ngược lại:**
+
+- Hai class tích hợp **cố ý KHÔNG dùng `@Transactional`** ở tầng test. Nếu test tự mở transaction
+  thì `checkout()`/`handleIpn()` sẽ join vào đó thay vì chạy transaction riêng, và rollback
+  **không thực sự xảy ra ở DB** — test "rollback khi hết hàng giữa chừng" sẽ luôn xanh giả. Đã gặp
+  đúng lỗi này khi viết: bản `@Transactional` đầu tiên báo tồn kho là 8 thay vì 10. Đổi lại, dữ
+  liệu test phải tự dọn trong `@AfterEach` (đã verify DB dev sạch sau khi chạy).
+- Vì không có transaction bao ngoài, test **không được chạm vào collection LAZY** (`cart.getItems()`)
+  — `open-in-view` đang tắt đúng như production. Ghi dữ liệu qua repository của từng entity.
+
+Test tích hợp cần **Docker MySQL đang chạy** (`docker compose up -d`). Cấu hình ở
+`src/test/resources/application-test.yml` (profile `test`) — chỉ cấp giá trị cho các placeholder
+mà `application.yml` yêu cầu (`JWT_SECRET`, `VNPAY_*`, `STORAGE_LOCAL_PATH`), không ghi đè cấu
+trúc config chính.
 
 ## In Progress
 
@@ -157,11 +186,9 @@ Chưa có test tự động nào trong repo (`src/test` không tồn tại).
 1. Merge `phase-1-foundation` + `phase-2-cart-order-payment` (giờ đã chứa cả Phase 3) vào `main`
    (cần xác nhận trước khi làm — hành động ảnh hưởng lịch sử git chung). Cân nhắc tách Phase 3
    thành branch riêng `phase-3-review-media-admin` cho đúng quy ước đặt tên các phase trước.
-2. **Viết bộ test tự động tối thiểu** — rủi ro lớn nhất còn lại: repo vẫn chưa có test nào
-   (`src/test` không tồn tại) trong khi đã có admin ghi thẳng vào tồn kho và trạng thái đơn.
-   Đề xuất 4 test: `PriceCalculator` (3 nhánh giá), `VNPayService` (ký + verify round-trip),
-   `OrderService.checkout` (trừ kho + rollback khi hết hàng giữa chừng),
-   `PaymentService.handleIpn` (IPN trùng lặp không cộng tiền 2 lần).
+2. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất (giá, chữ ký, checkout, IPN).
+   Chưa có test nào cho module `admin/` (state machine đơn hàng, điều chỉnh tồn kho, phân quyền
+   STAFF/ADMIN) và `review/` (tính lại rating) — hiện chỉ verify thủ công bằng curl.
 3. Phase 3.5 nếu cần: bảng lịch sử `stock_movements`, ẩn mềm review (`reviews.status`), ảnh cho
    review — cả ba đều cần migration V9 và đang nằm ngoài phạm vi đã chốt.
 4. Hoặc: bắt đầu Phase 4 (AI/RAG) — cần quyết định trước khi code (chọn vector DB, embedding
