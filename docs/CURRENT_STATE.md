@@ -3,7 +3,9 @@
 > **File này PHẢI được cập nhật sau mỗi task lớn** (xong 1 module, fix 1 bug đáng kể, hoàn thành
 > 1 phase). Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
 >
-> Cập nhật lần cuối: **2026-08-16** — **Chatbot đã chạy end-to-end** (AI Service Python +
+> Cập nhật lần cuối: **2026-08-16** — **Đã merge `dev` vào `main` và push lên GitHub**
+> (commit merge `507c4c9`) — `main` từ chỗ chỉ có README stub giờ chứa toàn bộ dự án.
+> Cùng ngày: **Giao diện làm lại theo hướng shop thể thao**, và **Chatbot đã chạy end-to-end** (AI Service Python +
 > widget chat). Xem "Phase 4 hoàn tất" bên dưới. Đây là mốc lớn: trước đó `ai/` chỉ là gateway
 > gọi vào khoảng không.
 > Trước đó: **2026-08-09** — **Mở rộng ngành hàng + hoàn thiện giao diện bán hàng**
@@ -26,7 +28,8 @@
 
 | Nhánh | Trạng thái | Nội dung |
 |---|---|---|
-| `main` | Chưa merge gì — vẫn là commit ban đầu (chỉ có `README.md` stub) | — |
+| `main` | ✅ **Đã merge `dev` (2026-08-16, commit merge `507c4c9`) và push lên `origin`** | Toàn bộ dự án: backend + frontend + AI service |
+| `dev` | Đã push lên `origin`, là nhánh làm việc chính | Gộp phase-1..4 + mở rộng catalog + chatbot + giao diện |
 | `phase-1-foundation` | Đã push lên `origin`, **chưa merge vào `main`** | Nền tảng: `common/`, `auth/`, `user/`, `catalog/`, Flyway V1–V8, `docs/API.md` |
 | `phase-2-cart-order-payment` | Đã push lên `origin`, **chưa merge vào `main`** (dựa trên `phase-1-foundation`) | `cart/`, `order/`, `payment/` + refactor (`PriceCalculator`, `ImageResolver`, `PageResponse` chuyển sang `common.dto`) |
 | `phase-3-review-media-admin` | Đã push lên `origin`, chưa merge (dựa trên `phase-2-cart-order-payment`) | `review/`, `media/`, `admin/` + fix từ đợt review code Phase 1+2 + bộ test đầu tiên |
@@ -304,7 +307,7 @@ browser) — bố cục và trải nghiệm chat cần bạn tự xem tại `htt
   đích, xem ChatService) — đóng widget là mất hội thoại. Muốn giữ thì cần token phiên phía client.
 - **Streaming câu trả lời (SSE)**: chatbot trả về một lần, khách chờ vài giây mới thấy chữ. ADR-018
   đã ghi rõ streaming cần ADR mới vì SSE không bọc được trong envelope `ApiResponse`.
-- Merge nhánh `dev` (đã gộp phase-1..4) vào `main` (chưa được yêu cầu/xác nhận).
+- Dọn các nhánh `phase-*` trên `origin`: nội dung đã nằm hết trong `main`, giữ lại chỉ để lưu vết.
 - Redis: có cấu hình connection nhưng chưa dùng cho bất kỳ mục đích gì (cache, session, giỏ hàng).
 - Job tự động hủy đơn `PENDING` quá hạn chưa thanh toán.
 - Test VNPay với tài khoản sandbox thật (hiện chỉ verify thuật toán ký độc lập bằng `openssl`,
@@ -371,8 +374,9 @@ Chưa có test tự động nào trong repo (`src/test` không tồn tại).
    (`docker compose up -d ai-service`, hoặc uvicorn trực tiếp). Thiếu AI Service thì chat trả 503.
 3. **Test cho `llm.py`** — vòng lặp tool calling chưa có test (cần mock OpenAI client). Retrieval
    thì đã có 11 test chạy trên MySQL thật, gồm test hồi quy cho bug "giày size 42".
-4. Merge nhánh `dev` (đã gộp phase-1..4) vào `main` (cần xác nhận trước — ảnh hưởng lịch sử git
-   chung). `main` hiện vẫn chỉ có `README.md` stub.
+4. **Viết lại `README.md`** — hiện vẫn là stub từ commit đầu, trong khi `main` đã có toàn bộ dự
+   án. Đây là thứ người khác (và nhà tuyển dụng) nhìn thấy đầu tiên trên GitHub: cần mô tả dự án,
+   ảnh chụp màn hình, và hướng dẫn chạy cả 3 thành phần (MySQL, backend, AI service, frontend).
 5. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất phía backend (giá, chữ ký, checkout,
    IPN). Chưa có test nào cho `admin/`, `review/`, `ai/`, hay bất kỳ phần frontend nào.
 6. **Ảnh sản phẩm thật**: 9 sản phẩm seed từ V8 trỏ tới `cdn.example.com` (domain giả, chưa từng
