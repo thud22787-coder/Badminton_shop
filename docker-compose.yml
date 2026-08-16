@@ -42,6 +42,28 @@ services:
     depends_on:
       - mysql
 
+  ai-service:
+    build: ./ai-service
+    container_name: badminton_ai_service
+    restart: unless-stopped
+    ports:
+      # Chỉ bind localhost: AI Service là service NỘI BỘ, gateway Spring Boot mới được gọi
+      # (ADR-006). Mở ra 0.0.0.0 là lộ thẳng một endpoint tiêu tiền LLM mà không có xác thực.
+      - "127.0.0.1:8000:8000"
+    environment:
+      # Bắt buộc phải có sẵn trong shell/.env — KHÔNG đặt giá trị mặc định cho khóa bí mật.
+      OPENAI_API_KEY: ${OPENAI_API_KEY:?can OPENAI_API_KEY, xem ai-service/.env.example}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      # Trong mạng compose thì MySQL là "mysql:3306", không phải cổng 3307 map ra host.
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_NAME: ${DB_NAME:-badminton_shop}
+      DB_USER: ${DB_USER:-root}
+      DB_PASSWORD: ${DB_PASSWORD:-secret}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
 volumes:
   mysql_data:
   redis_data:

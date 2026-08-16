@@ -9,8 +9,8 @@ cầu, túi & balo, phụ kiện (cước, quấn cán, bảo hộ) và trang ph
 rộng từ phạm vi ban đầu "chỉ bán vợt"). Backend là Spring Boot
 REST API; frontend là **React (Vite + TypeScript + Tailwind CSS) trong thư mục con `frontend/`
 của cùng repo này** — xem ADR-019 (2026-08-09, thay cho kế hoạch "repo riêng" ban đầu).
-Giai đoạn sau sẽ tích hợp chatbot AI tư vấn chọn vợt dựa trên kỹ thuật RAG (Retrieval-Augmented
-Generation).
+Chatbot AI tư vấn (RAG) **đã hoàn thành 2026-08-16** — chạy ở service riêng `ai-service/`
+(Python/FastAPI + OpenAI), xem ADR-021.
 
 Repo `Badminton_shop` chứa **cả backend (`src/`, Maven) lẫn frontend (`frontend/`, npm)** —
 hai codebase độc lập, build pipeline riêng, nhưng chung 1 repo Git (monorepo).
@@ -29,8 +29,8 @@ hai codebase độc lập, build pipeline riêng, nhưng chung 1 repo Git (monor
 
 - **Khách hàng (CUSTOMER)**: người chơi cầu lông ở mọi trình độ (mới bắt đầu → nâng cao), tìm mua
   vợt phù hợp với lối chơi (tấn công / phòng thủ / toàn diện) và ngân sách.
-- **Nhân viên (STAFF)** và **Quản trị viên (ADMIN)**: quản lý sản phẩm, đơn hàng, tồn kho (module
-  admin thuộc Phase 3, chưa code tại thời điểm viết tài liệu).
+- **Nhân viên (STAFF)** và **Quản trị viên (ADMIN)**: quản lý sản phẩm, đơn hàng, tồn kho —
+  trang quản trị đã có ở cả backend lẫn frontend.
 
 ## Main Features
 
@@ -44,7 +44,10 @@ hai codebase độc lập, build pipeline riêng, nhưng chung 1 repo Git (monor
 - Đặt hàng (checkout): snapshot giá + địa chỉ, trừ kho có khóa row, sinh mã đơn
 - Thanh toán VNPay: build URL, verify chữ ký, webhook IPN cập nhật trạng thái
 
-Chưa bắt đầu: đánh giá sản phẩm (reviews), upload ảnh (media), trang quản trị (admin), chatbot AI.
+- Đánh giá sản phẩm (reviews), upload ảnh (media), trang quản trị (admin) — Phase 3
+- **Chatbot AI tư vấn** — Phase 4, chạy end-to-end với dữ liệu thật
+
+Chưa bắt đầu: xem mục "Not Started" trong [CURRENT_STATE.md](CURRENT_STATE.md).
 
 ## Tech Stack
 
@@ -61,13 +64,14 @@ Chưa bắt đầu: đánh giá sản phẩm (reviews), upload ảnh (media), tr
 | Mapping entity↔DTO | Viết tay (plain static methods); MapStruct có trong `pom.xml` nhưng **chưa dùng thực tế** | 1.6.3 |
 | Payment gateway | VNPay (sandbox) | — |
 | Containerization (dev) | Docker Compose (MySQL + Redis + Adminer) | — |
-| Frontend | React (repo riêng, **chưa bắt đầu**) | — |
-| AI / RAG | Chưa code — xem [ARCHITECTURE.md § AI chatbot architecture](ARCHITECTURE.md) cho thiết kế dự kiến | — |
+| Frontend | React + Vite + TypeScript + Tailwind, trong `frontend/` (ADR-019) | React 19 |
+| AI Service | Python + FastAPI, trong `ai-service/` (ADR-006, ADR-021) | Python 3.12 |
+| LLM | OpenAI `gpt-4o-mini` — truy hồi trực tiếp từ MySQL, không vector DB (ADR-021) | — |
 
 ## Important Constraints
 
 - **Schema do Flyway quản lý tuyệt đối.** `spring.jpa.hibernate.ddl-auto=validate` — Hibernate
-  KHÔNG được tự sinh/sửa schema. Mọi thay đổi DB phải qua migration file mới (`V9__...`), không
+  KHÔNG được tự sinh/sửa schema. Mọi thay đổi DB phải qua migration file mới (`V10__...`), không
   sửa migration cũ đã áp dụng. Xem [DATABASE.md](DATABASE.md).
 - **Envelope response thống nhất** cho mọi API: `ApiResponse<T>` — xem [API.md](API.md). Không
   trả response thô ngoài envelope này.
@@ -85,20 +89,24 @@ Chưa bắt đầu: đánh giá sản phẩm (reviews), upload ảnh (media), tr
 - Dự án dùng tiếng Việt cho tài liệu, thông báo lỗi, và một phần comment code; tên biến/class vẫn
   tiếng Anh theo chuẩn Java. UTF-8 phải đúng end-to-end (đã verify: request → MySQL → response).
 
-## AI Chatbot Goals (giai đoạn sau — chưa code)
+## AI Chatbot (ĐÃ HOÀN THÀNH — 2026-08-16)
 
-Mục tiêu: chatbot tư vấn chọn vợt cầu lông dựa trên nhu cầu người dùng (trình độ, lối chơi, ngân
-sách, cảm giác vợt mong muốn), dùng kiến trúc RAG:
+Mục tiêu: chatbot tư vấn chọn đồ cầu lông dựa trên nhu cầu người dùng (trình độ, lối chơi, ngân
+sách, cỡ giày...). **Đã hoàn thành 2026-08-16** — kiến trúc thực tế theo **ADR-021**:
 
-1. Truy hồi (retrieval) sản phẩm phù hợp từ catalog dựa trên **hybrid search**: lọc cứng theo
-   filter (giá, tồn kho, thương hiệu — query trực tiếp MySQL qua backend hiện có) kết hợp tìm
-   kiếm ngữ nghĩa (vector search trên `product_attributes` + mô tả sản phẩm).
-2. Sinh câu trả lời tư vấn bằng LLM (Claude API), có structured output để trả về danh sách
-   `productId` hợp lệ (không bịa sản phẩm không tồn tại).
-3. AI service là **service riêng biệt** (Python, ngoài phạm vi repo backend này), giao tiếp với
-   Spring Boot qua HTTP nội bộ — Spring Boot đóng vai trò gateway, không tự chạy model.
+1. Truy hồi sản phẩm **trực tiếp từ MySQL bằng tool calling**: model được cấp công cụ
+   `search_products` và tự quyết định lọc theo danh mục / thương hiệu / khoảng giá / thuộc tính /
+   cỡ còn hàng. **Không có vector search, không embedding** — catalog ~40 sản phẩm nên lọc chính
+   xác cho kết quả đúng hơn (ADR-017 chọn Qdrant đã bị thay thế).
+2. Sinh câu trả lời tiếng Việt bằng **OpenAI `gpt-4o-mini`**, chỉ dựa trên dữ liệu vừa truy hồi.
+   `productId` trả về được gateway **đối chiếu lại với DB** trước khi hiển thị, nên model không
+   thể đưa ra sản phẩm không tồn tại hoặc đã ẩn.
+3. AI service là **service riêng biệt** (Python/FastAPI, thư mục `ai-service/` trong repo này),
+   giao tiếp với Spring Boot qua HTTP nội bộ — Spring Boot đóng vai trò gateway, không tự chạy
+   model và không giữ API key của LLM.
 
-Chi tiết kiến trúc dự kiến: xem [ARCHITECTURE.md](ARCHITECTURE.md).
+Chi tiết kiến trúc: xem [ARCHITECTURE.md § AI Chatbot Architecture](ARCHITECTURE.md) và
+`ai-service/README.md`.
 
 ## Xem tiếp
 

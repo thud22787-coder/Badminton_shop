@@ -277,9 +277,12 @@
     nhau cho cùng 1 ứng dụng, trong khi dữ liệu nghiệp vụ vẫn nằm ở MySQL nên lợi thế "join được
     metadata" gần như không dùng tới.
   - Nhét vector vào MySQL — bác vì MySQL 8.4 không có kiểu vector và không có ANN index.
-- **Status:** Accepted
+- **Status:** ⚠️ **SUPERSEDED bởi ADR-021 (2026-08-16)** — AI Service cuối cùng KHÔNG dùng Qdrant.
+  Catalog chỉ ~40 sản phẩm nên truy hồi trực tiếp từ MySQL cho kết quả đúng hơn mà không cần thêm
+  vector DB. Giữ lại mục này để lưu vết lý do đã cân nhắc; đừng dựng Qdrant theo ADR này nữa.
 - **Note:** Quyết định này KHÔNG ảnh hưởng module `ai/` phía Spring Boot: theo ADR-006 gateway
   không đụng tới vector DB. Đổi Qdrant sang thứ khác chỉ cần ADR mới, không phải sửa backend.
+  (Đúng như dự đoán: ADR-021 đổi cả LLM lẫn cách truy hồi mà không phải sửa dòng nào ở backend.)
 
 ---
 
@@ -337,7 +340,7 @@
 - **Date:** 2026-08-09
 - **Decision:** Mở rộng phạm vi kinh doanh từ **"chỉ bán vợt cầu lông"** sang **shop cầu lông
   đầy đủ**: thêm 5 ngành hàng gốc (Giày cầu lông, Quả cầu lông, Túi & Balo, Phụ kiện, Trang phục)
-  với 17 danh mục con, 3 thương hiệu mới (Kumpoo, Kawasaki, LP Support) và 24 sản phẩm phụ kiện
+  với 12 danh mục con, 3 thương hiệu mới (Kumpoo, Kawasaki, LP Support) và 24 sản phẩm phụ kiện
   (migration `V9__seed_accessories_catalog.sql`). Kèm theo: bộ lọc `category` phía backend đổi từ
   so khớp slug chính xác sang **bao gồm cả danh mục con cháu**.
 - **Reason:** Người dùng yêu cầu hoàn thiện trang web "như 1 trang web chính thức" trước khi tích
@@ -357,3 +360,36 @@
   API): cùng 1 request `?category=vot-cau-long` trước trả 0 sản phẩm, giờ trả 9. Đây là sửa lỗi —
   hành vi cũ khiến bộ lọc danh mục gốc luôn rỗng. Sản phẩm vẫn phải gán vào **danh mục lá**;
   không gán sản phẩm trực tiếp vào danh mục gốc.
+
+---
+
+### ADR-021
+- **Date:** 2026-08-16
+- **Decision:** AI Service (Phase 4) dùng **OpenAI `gpt-4o-mini`** làm LLM, và truy hồi sản phẩm
+  **trực tiếp từ MySQL** bằng tool calling — **KHÔNG dùng Qdrant, KHÔNG embedding, KHÔNG vector
+  search**. Quyết định này **thay thế ADR-017** (chốt Qdrant làm vector DB) và **sửa lại ADR-006**
+  ở điểm "AI Service gọi Claude API" thành "gọi OpenAI API".
+  Kiến trúc thực tế: model được cấp một công cụ `search_products(query, category, brand,
+  price_min, price_max, attributes, variant, limit)`; nó tự quyết định gọi với điều kiện nào,
+  AI Service chạy truy vấn thật trên MySQL rồi đưa kết quả ngược lại cho model viết câu trả lời.
+- **Reason:** Người dùng chọn trực tiếp khi được hỏi (AskUserQuestion, 2026-08-16): dùng OpenAI vì
+  đó là API key họ đang có, và truy hồi từ MySQL vì catalog chỉ ~40 sản phẩm. Ở quy mô này câu hỏi
+  của khách hầu hết quy về **ràng buộc rõ ràng** (ngành hàng, thương hiệu, ngân sách, trình độ,
+  lối chơi, cỡ giày) — những thứ đã nằm sẵn trong cột và `product_attributes`. Lọc chính xác cho
+  kết quả đúng hơn tìm tương đồng ngữ nghĩa, mà không phải nuôi thêm vector DB lẫn pipeline
+  embedding (vốn còn kéo theo một nhà cung cấp embedding nữa vì OpenAI/Anthropic tách riêng).
+- **Alternatives:**
+  - Qdrant + embedding như ADR-017 — bác ở giai đoạn này vì thêm 1 container, 1 pipeline đồng bộ
+    dữ liệu và 1 phụ thuộc embedding, đổi lại gần như không cải thiện chất lượng trên 40 sản phẩm.
+    Đáng làm lại khi catalog lên hàng nghìn sản phẩm hoặc cần tìm theo mô tả tự do.
+  - Nhét toàn bộ catalog vào system prompt — chạy được ở 40 sản phẩm nhưng phình tuyến tính theo
+    catalog và không lọc được tồn kho theo thời gian thực.
+  - Giữ Claude API theo ADR-006 — bác vì người dùng không có khóa Anthropic.
+- **Status:** Accepted (thay thế ADR-017)
+- **Note:** Gateway Spring Boot **không đổi một dòng nào** — đúng như ADR-006 dự liệu: gateway chỉ
+  biết `POST /api/v1/rag/answer`, không quan tâm bên trong dùng LLM nào hay truy hồi ra sao. Đây là
+  bằng chứng thực tế cho giá trị của ranh giới đó.
+  Cỡ giày/áo nằm ở `product_variants.variant_name`, **không** ở `product_attributes` — vì vậy
+  `search_products` có tham số `variant` riêng. Bỏ sót điểm này khiến chatbot trả lời "shop chưa
+  có giày size 42" trong khi kho còn 3 mẫu (đã phát hiện và sửa khi kiểm thử thật).
+  AI Service chỉ **ĐỌC** MySQL; mọi thao tác ghi vẫn thuộc Spring Boot.

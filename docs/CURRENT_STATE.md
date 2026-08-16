@@ -3,7 +3,10 @@
 > **File này PHẢI được cập nhật sau mỗi task lớn** (xong 1 module, fix 1 bug đáng kể, hoàn thành
 > 1 phase). Đọc [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) trước nếu chưa đọc.
 >
-> Cập nhật lần cuối: **2026-08-09** — **Mở rộng ngành hàng + hoàn thiện giao diện bán hàng**
+> Cập nhật lần cuối: **2026-08-16** — **Chatbot đã chạy end-to-end** (AI Service Python +
+> widget chat). Xem "Phase 4 hoàn tất" bên dưới. Đây là mốc lớn: trước đó `ai/` chỉ là gateway
+> gọi vào khoảng không.
+> Trước đó: **2026-08-09** — **Mở rộng ngành hàng + hoàn thiện giao diện bán hàng**
 > (ADR-020): thêm giày, quả cầu, túi/balo, phụ kiện, trang phục (migration V9) và làm lại
 > trang chủ / trang danh sách / layout khách hàng. Xem "Mở rộng ngành hàng" bên dưới.
 > Trước đó cùng ngày: **Frontend (React) khởi tạo trong `frontend/`** — xem
@@ -201,13 +204,13 @@ Theo yêu cầu "hoàn thiện trang web như 1 trang web chính thức trước
 Quyết định phạm vi ghi ở **ADR-020**.
 
 **Dữ liệu — `V9__seed_accessories_catalog.sql`** (chỉ thêm dữ liệu, KHÔNG đổi schema):
-- 5 ngành hàng gốc mới + 17 danh mục con: Giày cầu lông (nam/nữ), Quả cầu lông (lông vũ/nhựa),
+- 5 ngành hàng gốc mới + 12 danh mục con: Giày cầu lông (nam/nữ), Quả cầu lông (lông vũ/nhựa),
   Túi & Balo (balo/túi vợt), Phụ kiện (cước/quấn cán/bảo hộ), Trang phục (áo/quần-váy/tất).
 - 3 thương hiệu mới: Kumpoo, Kawasaki, LP Support (tổng 7 brand).
 - 24 sản phẩm phụ kiện, mỗi sản phẩm có bộ `product_attributes` key-value riêng theo ngành hàng
   (giày: gender/sole/cushioning; cầu: material/speed/durability; cước: gauge/tension_range;
   túi: capacity/compartments...) — dữ liệu này là đầu vào cho RAG ở Phase 4.
-- Tổng catalog: **40 sản phẩm ACTIVE**, 24 danh mục.
+- Tổng catalog: **40 sản phẩm ACTIVE**, 22 danh mục (6 gốc + 16 con).
 
 **Sửa lỗi backend — bộ lọc danh mục (lỗi thật, đã verify):**
 - `ProductSpecifications.hasCategorySlug()` so khớp slug **chính xác**, mà sản phẩm luôn nằm ở
@@ -241,17 +244,66 @@ API thật (đúng giá sale, đúng biến thể size); dev server trả 200 ch
 **Giới hạn:** vẫn chưa click thử bằng trình duyệt thật (môi trường không có công cụ browser) —
 người dùng cần tự mở `http://localhost:5173` để xác nhận bố cục và trải nghiệm.
 
+### Phase 4 hoàn tất — Chatbot chạy thật (2026-08-16, trong `dev`)
+
+Trước mốc này module `ai/` phía Spring Boot chỉ là gateway forward sang một service **chưa tồn
+tại** — gọi API chat luôn trả 503. Giờ đã có đủ hai mảnh còn thiếu: AI Service và giao diện chat.
+
+**Quyết định phạm vi (ADR-021, người dùng chọn trực tiếp):**
+- LLM là **OpenAI `gpt-4o-mini`** (không phải Claude như ADR-006 dự tính) — vì đó là khóa API
+  người dùng đang có.
+- **Bỏ Qdrant/embedding** (thay thế ADR-017): truy hồi trực tiếp từ MySQL. Catalog ~40 sản phẩm
+  nên lọc chính xác theo ngành hàng/giá/thuộc tính cho kết quả đúng hơn tìm tương đồng ngữ nghĩa.
+
+**AI Service — `ai-service/` (Python 3.12, FastAPI):**
+- `catalog.py` — truy hồi từ MySQL: lọc theo từ khóa, danh mục (gồm cả danh mục con), thương
+  hiệu, khoảng giá, thuộc tính, và **biến thể (cỡ giày/áo) còn hàng**. Chỉ ĐỌC.
+- `llm.py` — vòng lặp tool calling: model tự gọi `search_products`, ta chạy truy vấn thật rồi
+  đưa kết quả ngược lại cho nó viết câu trả lời. Có sẵn chế độ mock khi thiếu API key.
+- `prompts.py` — system prompt tiếng Việt, **nhét taxonomy thật vào prompt** (danh mục, thương
+  hiệu, giá trị thuộc tính có trong DB) để model không bịa slug khi gọi công cụ.
+- Dockerfile + đã thêm vào `docker-compose.yml`, chỉ bind `127.0.0.1:8000` vì là service nội bộ.
+
+**Frontend:** `ChatWidget.tsx` + `useChat.ts` — bóng chat nổi ở mọi trang khách hàng, gợi ý câu
+hỏi sẵn, thẻ sản phẩm bấm được dẫn sang trang chi tiết, hiện thông báo nhẹ nhàng khi gặp 503.
+Phiên chat tạo **lười** ở tin nhắn đầu tiên, tránh đẻ phiên rỗng mỗi lần khách bấm mở rồi đóng.
+
+**Bug thật đã phát hiện khi kiểm thử:** hỏi "có giày size 42 không" thì chatbot trả lời shop
+chưa có, trong khi kho còn **3 mẫu**. Nguyên nhân: cỡ nằm ở `product_variants.variant_name`
+chứ không phải `product_attributes`, mà tầng truy hồi ban đầu không đọc bảng variants. Đã thêm
+tham số `variant` và kiểm chứng lại — giờ trả đúng 3 mẫu (id 31/32/33).
+
+**Đã verify chạy thật (không phải chỉ build):**
+- Truy hồi MySQL: 9/9 kiểm tra logic pass trên 40 sản phẩm thật (danh mục gốc ⊇ danh mục lá,
+  slug sai → rỗng, khoảng giá đúng, lọc thuộc tính đúng, giá dùng `sale_price` khi có KM).
+- Gọi LLM thật qua OpenAI: câu trả lời cho "người mới, ngân sách 1 triệu" giới thiệu Yonex
+  Nanoflare 001 Ability — **mọi chi tiết khớp DB**: giá 890.000đ, 5U, even, all-round,
+  18-22 lbs, beginner.
+- Chống bịa: hỏi vợt tennis → từ chối đúng; hỏi thời tiết → lịch sự kéo về mua sắm.
+- Ngữ cảnh hội thoại: "thế còn loại nào rẻ hơn không?" hiểu đúng, gợi ý vợt rẻ hơn lượt trước.
+- End-to-end qua gateway: tạo phiên khách vãng lai → hỏi → gateway validate productId → trả
+  sản phẩm đầy đủ; `chat_messages` lưu đúng `retrieved_product_ids` và `token_usage`.
+- Đường lỗi: tắt AI Service → gateway trả **503 SERVICE_UNAVAILABLE** kèm thông báo tiếng Việt
+  dễ hiểu, không phải 500.
+- `docker compose build ai-service` thành công; `docker compose config` hợp lệ.
+- Frontend: `tsc -b` sạch, `vite build` thành công.
+
+**Chưa kiểm chứng:** chưa bấm thử widget bằng trình duyệt thật (môi trường không có công cụ
+browser) — bố cục và trải nghiệm chat cần bạn tự xem tại `http://localhost:5173`.
+
 ## In Progress
 
 - Không có task nào đang dang dở trong code tại thời điểm viết tài liệu này.
-- Vừa hoàn thành: **Mở rộng ngành hàng + hoàn thiện giao diện bán hàng** — xem mục ngay trên.
+- Vừa hoàn thành: **Phase 4 — chatbot chạy end-to-end** — xem mục ngay trên.
 
 ## Not Started
 
-- **Tích hợp chatbot vào frontend**: UI widget chat chưa code — người dùng yêu cầu xem thử các
-  chức năng khác trước. Backend gateway (`ai/`) đã sẵn sàng (xem Phase 4 ở trên).
-- **AI Service (Python/FastAPI + RAG)**: chưa có repo, chưa embedding, chưa vector DB. Vector DB
-  đã chốt là Qdrant (ADR-017) nhưng chưa cài đặt gì.
+- **Test cho tầng LLM của AI Service**: đã có 11 test cho retrieval (`ai-service/tests/`) nhưng
+  chưa test vòng lặp tool calling trong `llm.py` — phần đó cần mock OpenAI client.
+- **Lịch sử chat cho khách vãng lai**: phiên ẩn danh không đọc lại được lịch sử (thiết kế có chủ
+  đích, xem ChatService) — đóng widget là mất hội thoại. Muốn giữ thì cần token phiên phía client.
+- **Streaming câu trả lời (SSE)**: chatbot trả về một lần, khách chờ vài giây mới thấy chữ. ADR-018
+  đã ghi rõ streaming cần ADR mới vì SSE không bọc được trong envelope `ApiResponse`.
 - Merge nhánh `dev` (đã gộp phase-1..4) vào `main` (chưa được yêu cầu/xác nhận).
 - Redis: có cấu hình connection nhưng chưa dùng cho bất kỳ mục đích gì (cache, session, giỏ hàng).
 - Job tự động hủy đơn `PENDING` quá hạn chưa thanh toán.
@@ -314,12 +366,11 @@ Chưa có test tự động nào trong repo (`src/test` không tồn tại).
    theo đúng yêu cầu ban đầu. Báo lại bug/UX cần sửa nếu có.
    Lưu ý khi chạy backend: phải nạp biến môi trường từ `.env` (`set -a; . ./.env; set +a`) —
    thiếu `JWT_SECRET` app sẽ fail-fast lúc khởi động (có chủ đích, xem Fixes 2026-08-09).
-2. **Tích hợp chatbot vào frontend** (widget chat) — việc tiếp theo đã nói trước, nhưng cần AI
-   Service chạy được để test thật; nếu chưa có AI Service có thể build UI trước và test với
-   503/service giả như đã làm ở backend.
-3. **Dựng AI Service (Python/FastAPI)** — repo/service riêng theo ADR-006. Cần: Qdrant
-   (ADR-017) + pipeline embedding sản phẩm + gọi Claude API + implement đúng hợp đồng
-   `POST /api/v1/rag/answer` (ADR-018). Gateway phía Spring Boot đã sẵn sàng.
+2. **Người dùng bấm thử widget chat** trong trình duyệt — cần chạy đồng thời 3 thứ: MySQL
+   (`docker compose up -d`), backend (`mvn spring-boot:run` sau khi nạp `.env`), và AI Service
+   (`docker compose up -d ai-service`, hoặc uvicorn trực tiếp). Thiếu AI Service thì chat trả 503.
+3. **Test cho `llm.py`** — vòng lặp tool calling chưa có test (cần mock OpenAI client). Retrieval
+   thì đã có 11 test chạy trên MySQL thật, gồm test hồi quy cho bug "giày size 42".
 4. Merge nhánh `dev` (đã gộp phase-1..4) vào `main` (cần xác nhận trước — ảnh hưởng lịch sử git
    chung). `main` hiện vẫn chỉ có `README.md` stub.
 5. Mở rộng test: 4 class hiện có mới phủ phần đắt tiền nhất phía backend (giá, chữ ký, checkout,

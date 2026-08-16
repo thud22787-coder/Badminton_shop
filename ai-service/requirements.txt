@@ -1,0 +1,6 @@
+# Pin theo đúng bản đã cài và kiểm chứng chạy thật trên máy dev (xem CURRENT_STATE.md).
+fastapi==0.115.0
+uvicorn[standard]==0.30.0
+pydantic==2.9.0
+PyMySQL==1.2.0
+openai==2.32.0

@@ -117,10 +117,12 @@ không tự sinh schema).
 
 ## AI Chatbot Architecture
 
-> **Trạng thái 2026-08-09:** module `ai/` (gateway phía Spring Boot) **ĐÃ code xong**.
-> **AI Service Python vẫn CHƯA tồn tại** — chưa có repo, chưa có vector DB, chưa có pipeline
-> embedding. Gọi API chat khi AI Service chưa chạy sẽ trả `503 SERVICE_UNAVAILABLE` kèm thông
-> báo tiếng Việt, không phải 500.
+> **Trạng thái 2026-08-16:** ĐÃ CHẠY ĐẦY ĐỦ. Gateway `ai/` (Spring Boot) + AI Service Python
+> (`ai-service/`) + widget chat ở frontend đều đã hoạt động end-to-end với dữ liệu thật.
+> **ADR-021 đã thay đổi kiến trúc RAG so với mô tả gốc bên dưới:** dùng **OpenAI `gpt-4o-mini`**
+> (không phải Claude) và **truy hồi trực tiếp từ MySQL bằng tool calling** — KHÔNG có vector DB,
+> KHÔNG embedding. ADR-017 (Qdrant) đã bị thay thế.
+> Không chạy AI Service thì API chat vẫn trả `503 SERVICE_UNAVAILABLE` kèm thông báo tiếng Việt.
 
 Nguyên tắc: AI Service là **service riêng biệt** (dự kiến Python/FastAPI), KHÔNG nhét logic AI
 vào Spring Boot monolith. Spring Boot đóng vai trò **gateway**: nhận request từ frontend, forward
@@ -130,32 +132,40 @@ sang AI Service qua HTTP nội bộ, lưu lịch sử hội thoại vào MySQL, 
 flowchart LR
     FE[Frontend] -->|POST /api/v1/chat/sessions/.../messages| GW[Spring Boot<br/>ai/ module - gateway]
     GW -->|HTTP nội bộ| AI[AI Service<br/>Python/FastAPI]
-    AI -->|hybrid retrieval| VDB[(Vector DB<br/>Qdrant/pgvector)]
-    AI -->|filter cứng giá/tồn kho| GW
-    AI -->|sinh câu trả lời| LLM[Claude API]
+    AI -->|tool calling: search_products| SQL[(MySQL catalog<br/>chỉ ĐỌC)]
+    AI -->|sinh câu trả lời| LLM[OpenAI gpt-4o-mini]
     GW -->|lưu hội thoại| MYSQL[(MySQL<br/>chat_sessions, chat_messages)]
 ```
 
 Lưu ý quan trọng đã thống nhất trước:
 - Spring Boot KHÔNG tự chạy model/embedding — chỉ forward request và validate kết quả trả về
   (VD: kiểm tra `productId` AI trả về có thực sự tồn tại và còn bán trước khi hiển thị cho user).
-- API key của Claude/LLM chỉ đặt ở AI Service, KHÔNG BAO GIỜ đặt ở backend Spring Boot hay
-  frontend.
+- API key của LLM chỉ đặt ở AI Service, KHÔNG BAO GIỜ đặt ở backend Spring Boot hay frontend.
 
-## RAG Architecture dự kiến (chưa xây dựng)
+## RAG Architecture (đã xây dựng — ADR-021)
 
-**Hybrid retrieval** — đây là quyết định đã chốt, không đổi sang vector-only nếu không có ADR mới:
+Kiến trúc **thực tế** khác với bản dự kiến ban đầu (hybrid vector search): không có vector DB,
+không có embedding. Lý do đầy đủ ở ADR-021; tóm tắt: catalog ~40 sản phẩm, câu hỏi của khách hầu
+hết quy về ràng buộc rõ ràng đã nằm sẵn trong cột và `product_attributes`, nên lọc chính xác cho
+kết quả đúng hơn tìm tương đồng ngữ nghĩa mà không phải nuôi thêm hạ tầng.
 
-1. **Lọc cứng** (giá, tồn kho, thương hiệu, danh mục): query trực tiếp MySQL qua catalog module
-   hiện có (`ProductSpecifications`) — AI KHÔNG được tự "đoán" các ràng buộc cứng này.
-2. **Tìm kiếm ngữ nghĩa**: embed câu hỏi người dùng, so khớp vector với embedding của
-   `product_attributes` + mô tả sản phẩm, lưu trong Vector DB riêng (Qdrant hoặc pgvector — chưa
-   chọn cụ thể, chưa cài đặt).
-3. **Sinh câu trả lời**: gọi Claude API với context = kết quả truy hồi, ép **structured output**
-   để trả về danh sách `productId` hợp lệ kèm lời giải thích — không để model tự bịa thông số
-   sản phẩm.
-4. Đồng bộ dữ liệu sản phẩm → Vector DB: khi `products`/`product_attributes` thay đổi, cần
-   pipeline re-embed (cron batch cho MVP, event-driven cho production) — CHƯA xây dựng.
+1. **Grounding taxonomy**: mỗi lượt hỏi, AI Service nạp danh mục / thương hiệu / giá trị thuộc
+   tính **có thật trong DB** vào system prompt. Không có bước này model sẽ bịa slug và mọi lần
+   tìm đều ra rỗng.
+2. **Truy hồi bằng tool calling**: model được cấp công cụ `search_products(query, category,
+   brand, price_min, price_max, attributes, variant, limit)` và tự quyết định gọi với điều kiện
+   nào. AI Service chạy truy vấn THẬT trên MySQL rồi đưa kết quả ngược lại cho model.
+   - Lọc theo danh mục gốc gồm cả danh mục con (sản phẩm luôn gán vào danh mục lá — xem ADR-020).
+   - `variant` lọc theo cỡ/màu **còn hàng** (`product_variants.variant_name`) — cỡ KHÔNG nằm ở
+     `product_attributes`, nhầm chỗ này sẽ báo hết hàng oan.
+3. **Sinh câu trả lời**: model viết bằng tiếng Việt, chỉ dựa trên kết quả vừa truy hồi. System
+   prompt cấm tuyệt đối bịa tên/giá/thông số.
+4. **Validate hai lớp**: AI Service trả `productIds` từ kết quả truy hồi, rồi gateway Spring Boot
+   **đối chiếu lại với DB lần nữa** (loại id không tồn tại hoặc sản phẩm đã ẩn) trước khi trả cho
+   client. Model không có đường nào đưa sản phẩm không bán ra tới người dùng.
+
+Không cần pipeline đồng bộ dữ liệu: truy vấn thẳng bảng nguồn nên sửa sản phẩm ở trang admin là
+chatbot thấy ngay.
 
 Bảng `chat_sessions`, `chat_messages` (Flyway V6) đã có entity/repository/service Java sử dụng
 thật từ 2026-08-09 (module `ai/`).
@@ -271,5 +281,6 @@ nguồn đáng tin cậy.
   ASC); có thể chuyển sang sort theo `COALESCE(sale_price, base_price)` giống cách lọc khoảng giá
   đã làm trong `ProductSpecifications`.
 - **Redis blacklist cho JWT** (`jti`) nếu cần thu hồi token tức thời.
-- **Vector DB (Qdrant — ADR-017)** và **AI Service Python**: chưa dựng. Module `ai/` phía Spring
+- ~~**Vector DB (Qdrant — ADR-017)** và **AI Service Python**: chưa dựng.~~ **ĐÃ XONG 2026-08-16**
+  (không dùng vector DB — ADR-021). Module `ai/` phía Spring
   Boot đã xong và sẽ hoạt động ngay khi AI Service lên, không cần sửa gateway.

@@ -32,3 +32,10 @@ Thumbs.db
 
 # Ảnh upload lưu trên disk (ADR-014) — không commit
 uploads/
+
+# AI Service (Python)
+ai-service/.env
+ai-service/__pycache__/
+ai-service/app/__pycache__/
+ai-service/.venv/
+*.pyc

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext';
 import { useCart } from '../../hooks/useCart';
 import { useCategories } from '../../hooks/useCategories';
+import { ChatWidget } from '../ChatWidget';
 
 const navLinkClass = ({ isActive }: { isActive: boolean }) =>
   `text-sm font-medium transition-colors ${isActive ? 'text-brand-600' : 'text-gray-600 hover:text-gray-900'}`;
@@ -203,6 +204,9 @@ export function CustomerLayout() {
           © 2026 Badminton Shop — Dự án demo, không phải cửa hàng có thật.
         </div>
       </footer>
+
+      {/* Trợ lý AI nổi ở mọi trang khách hàng (không hiện ở khu quản trị) */}
+      <ChatWidget />
     </div>
   );
 }
