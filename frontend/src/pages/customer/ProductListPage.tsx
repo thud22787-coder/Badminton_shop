@@ -87,16 +87,16 @@ export function ProductListPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold text-gray-900">{categoryName ?? 'Tất cả sản phẩm'}</h1>
+        <h1 className="section-title">{categoryName ?? 'Tất cả sản phẩm'}</h1>
         {data && (
-          <p className="mt-1 text-sm text-gray-500">
+          <p className="mt-3 text-sm text-ink-400">
             {data.totalElements} sản phẩm
             {activePriceRange && ` · ${activePriceRange.label}`}
           </p>
         )}
       </div>
 
-      <div className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
+      <div className="flex flex-col gap-3 rounded-lg border border-ink-100 bg-white p-4 shadow-card">
         <div className="flex flex-wrap items-center gap-3">
           <input
             type="search"
@@ -105,12 +105,12 @@ export function ProductListPage() {
             onKeyDown={(e) => {
               if (e.key === 'Enter') updateParams({ q: (e.target as HTMLInputElement).value });
             }}
-            className="min-w-[200px] flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"
+            className="field min-w-[200px] flex-1"
           />
           <select
             value={category}
             onChange={(e) => updateParams({ category: e.target.value })}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            className="field"
           >
             <option value="">Tất cả danh mục</option>
             {flatCategories.map((c) => (
@@ -124,7 +124,7 @@ export function ProductListPage() {
           <select
             value={brand}
             onChange={(e) => updateParams({ brand: e.target.value })}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            className="field"
           >
             <option value="">Tất cả thương hiệu</option>
             {brands?.map((b) => (
@@ -136,7 +136,7 @@ export function ProductListPage() {
           <select
             value={sort}
             onChange={(e) => updateParams({ sort: e.target.value })}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm"
+            className="field"
           >
             {SORT_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>
@@ -146,8 +146,8 @@ export function ProductListPage() {
           </select>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
-          <span className="text-sm text-gray-500">Khoảng giá:</span>
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 pt-3">
+          <span className="label-xs text-ink-400">Khoảng giá</span>
           {PRICE_RANGES.map((range) => {
             const isActive = activePriceRange?.key === range.key;
             return (
@@ -160,10 +160,10 @@ export function ProductListPage() {
                       : { priceMin: range.min, priceMax: range.max },
                   )
                 }
-                className={`rounded-full border px-3 py-1 text-sm transition-colors ${
+                className={`rounded-md border px-3 py-1.5 text-xs font-semibold transition-colors ${
                   isActive
-                    ? 'border-brand-600 bg-brand-50 text-brand-700'
-                    : 'border-gray-300 text-gray-600 hover:border-gray-400'
+                    ? 'border-brand-600 bg-brand-600 text-white'
+                    : 'border-ink-200 text-ink-600 hover:border-ink-400 hover:bg-ink-50'
                 }`}
               >
                 {range.label}
@@ -175,12 +175,12 @@ export function ProductListPage() {
 
       {activeFilters.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-gray-500">Đang lọc:</span>
+          <span className="label-xs text-ink-400">Đang lọc</span>
           {activeFilters.map((filter) => (
             <button
               key={filter.key}
               onClick={() => updateParams(filter.clear)}
-              className="flex items-center gap-1 rounded-full bg-brand-50 px-3 py-1 text-sm text-brand-700 hover:bg-brand-100"
+              className="flex items-center gap-1.5 rounded-md bg-brand-50 px-3 py-1 text-xs font-semibold text-brand-700 transition-colors hover:bg-brand-100"
             >
               {filter.label}
               <span aria-hidden className="text-brand-400">
@@ -190,7 +190,7 @@ export function ProductListPage() {
           ))}
           <button
             onClick={() => setParams(new URLSearchParams())}
-            className="text-sm text-gray-500 underline hover:text-gray-700"
+            className="text-xs font-semibold text-ink-400 underline transition-colors hover:text-ink-700"
           >
             Xóa tất cả
           </button>
@@ -201,14 +201,16 @@ export function ProductListPage() {
       {error && <ErrorMessage message={extractErrorMessage(error)} />}
 
       {data && data.content.length === 0 && (
-        <div className="rounded-xl border border-dashed border-gray-300 py-16 text-center">
+        <div className="rounded-lg border border-dashed border-ink-200 py-16 text-center">
           <p className="text-4xl">🔍</p>
-          <p className="mt-3 font-medium text-gray-700">Không tìm thấy sản phẩm nào phù hợp</p>
-          <p className="mt-1 text-sm text-gray-500">Thử bỏ bớt bộ lọc hoặc đổi từ khóa tìm kiếm.</p>
+          <p className="mt-3 font-display text-xl font-bold uppercase text-ink-800">
+            Không tìm thấy sản phẩm nào phù hợp
+          </p>
+          <p className="mt-1 text-sm text-ink-400">Thử bỏ bớt bộ lọc hoặc đổi từ khóa tìm kiếm.</p>
           {activeFilters.length > 0 && (
             <button
               onClick={() => setParams(new URLSearchParams())}
-              className="mt-4 rounded-lg bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700"
+              className="mt-5 rounded-md bg-brand-600 px-5 py-2.5 font-display text-sm font-bold uppercase tracking-wide text-white transition-colors hover:bg-brand-700"
             >
               Xóa bộ lọc
             </button>
@@ -218,7 +220,7 @@ export function ProductListPage() {
 
       {data && data.content.length > 0 && (
         <>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {data.content.map((product) => (
               <ProductCard key={product.id} product={product} />
             ))}

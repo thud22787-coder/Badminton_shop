@@ -39,44 +39,44 @@ export function OrderDetailPage() {
       </Link>
 
       <div className="mb-4 flex items-center justify-between">
-        <h1 className="text-2xl font-bold text-gray-900">{order.orderCode}</h1>
+        <h1 className="text-2xl font-bold text-ink-900">{order.orderCode}</h1>
         <Badge className={ORDER_STATUS_COLOR[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
       </div>
-      <p className="mb-6 text-sm text-gray-500">Đặt lúc {formatDateTime(order.createdAt)}</p>
+      <p className="mb-6 text-sm text-ink-400">Đặt lúc {formatDateTime(order.createdAt)}</p>
 
       {error && <ErrorMessage message={error} />}
 
-      <div className="mb-4 rounded-xl border border-gray-200 bg-white p-5">
-        <h2 className="mb-3 font-semibold text-gray-900">Sản phẩm</h2>
+      <div className="mb-4 rounded-lg border border-ink-100 bg-white p-5">
+        <h2 className="mb-3 font-semibold text-ink-900">Sản phẩm</h2>
         <ul className="flex flex-col gap-3">
           {order.items.map((item, idx) => (
             <li key={idx} className="flex justify-between text-sm">
               <span>
                 {item.productName} ({item.variantName}) × {item.quantity}
               </span>
-              <span className="font-medium text-gray-900">{formatCurrency(item.lineTotal)}</span>
+              <span className="font-medium text-ink-900">{formatCurrency(item.lineTotal)}</span>
             </li>
           ))}
         </ul>
-        <div className="mt-3 border-t border-gray-100 pt-3 text-sm">
-          <div className="flex justify-between text-gray-600">
+        <div className="mt-3 border-t border-ink-100 pt-3 text-sm">
+          <div className="flex justify-between text-ink-600">
             <span>Tạm tính</span>
             <span>{formatCurrency(order.subtotalAmount)}</span>
           </div>
-          <div className="flex justify-between text-gray-600">
+          <div className="flex justify-between text-ink-600">
             <span>Phí vận chuyển</span>
             <span>{formatCurrency(order.shippingFee)}</span>
           </div>
-          <div className="mt-1 flex justify-between text-base font-semibold text-gray-900">
+          <div className="mt-1 flex justify-between text-base font-semibold text-ink-900">
             <span>Tổng cộng</span>
             <span>{formatCurrency(order.totalAmount)}</span>
           </div>
         </div>
       </div>
 
-      <div className="mb-4 rounded-xl border border-gray-200 bg-white p-5">
-        <h2 className="mb-2 font-semibold text-gray-900">Địa chỉ giao hàng</h2>
-        <p className="text-sm text-gray-700">
+      <div className="mb-4 rounded-lg border border-ink-100 bg-white p-5">
+        <h2 className="mb-2 font-semibold text-ink-900">Địa chỉ giao hàng</h2>
+        <p className="text-sm text-ink-700">
           {order.shippingAddress.recipientName} — {order.shippingAddress.phone}
           <br />
           {order.shippingAddress.street}, {order.shippingAddress.ward}, {order.shippingAddress.district},{' '}
@@ -85,9 +85,9 @@ export function OrderDetailPage() {
       </div>
 
       {order.payment && (
-        <div className="mb-4 rounded-xl border border-gray-200 bg-white p-5">
-          <h2 className="mb-2 font-semibold text-gray-900">Thanh toán</h2>
-          <p className="text-sm text-gray-700">
+        <div className="mb-4 rounded-lg border border-ink-100 bg-white p-5">
+          <h2 className="mb-2 font-semibold text-ink-900">Thanh toán</h2>
+          <p className="text-sm text-ink-700">
             Phương thức: {PAYMENT_METHOD_LABEL[order.payment.method]}
             <br />
             Trạng thái: {order.payment.status}

@@ -34,46 +34,57 @@ export function ChatWidget() {
       <button
         onClick={() => setOpen(true)}
         aria-label="Mở trợ lý tư vấn"
-        className="fixed bottom-5 right-5 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-2xl text-white shadow-lg transition-transform hover:scale-105 hover:bg-brand-700"
+        className="group fixed bottom-5 right-5 z-40 flex items-center gap-2 rounded-full bg-brand-600 py-3.5 pl-4 pr-5 text-white shadow-card-hover transition-all hover:bg-brand-500 hover:shadow-lg active:scale-95"
       >
-        💬
+        <span className="text-xl leading-none">💬</span>
+        <span className="font-display text-sm font-bold uppercase tracking-wide">Tư vấn</span>
       </button>
     );
   }
 
   return (
-    <div className="fixed bottom-5 right-5 z-40 flex h-[min(600px,80vh)] w-[min(400px,calc(100vw-2.5rem))] flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl">
-      <header className="flex items-center justify-between bg-brand-600 px-4 py-3 text-white">
-        <div>
-          <p className="text-sm font-semibold">Trợ lý Badminton Shop</p>
-          <p className="text-xs text-brand-100">Tư vấn chọn vợt, giày, phụ kiện</p>
+    <div className="fixed bottom-5 right-5 z-40 flex h-[min(600px,80vh)] w-[min(400px,calc(100vw-2.5rem))] animate-slide-up flex-col overflow-hidden rounded-lg border border-ink-200 bg-white shadow-card-hover">
+      <header className="flex items-center justify-between bg-ink-900 bg-court-lines px-4 py-3 text-white">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-600 text-lg">
+            🏸
+          </span>
+          <div>
+            <p className="font-display text-base font-bold uppercase leading-tight">
+              Trợ lý Badminton Shop
+            </p>
+            <p className="flex items-center gap-1.5 text-[11px] text-ink-200">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-volt-400" />
+              Tư vấn vợt, giày, phụ kiện
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-1">
           <button
             onClick={reset}
             title="Bắt đầu cuộc trò chuyện mới"
-            className="rounded p-1.5 text-sm hover:bg-white/15"
+            className="rounded p-1.5 text-sm transition-colors hover:bg-white/15"
           >
             ↻
           </button>
           <button
             onClick={() => setOpen(false)}
             aria-label="Đóng"
-            className="rounded p-1.5 text-lg leading-none hover:bg-white/15"
+            className="rounded p-1.5 text-lg leading-none transition-colors hover:bg-white/15"
           >
             ✕
           </button>
         </div>
       </header>
 
-      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto bg-gray-50 p-3">
+      <div ref={scrollRef} className="scrollbar-thin flex-1 space-y-3 overflow-y-auto bg-ink-50 p-3">
         {messages.map((message) => (
           <div key={message.id}>
             <div
-              className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-3 py-2 text-sm ${
+              className={`max-w-[85%] whitespace-pre-wrap rounded-lg px-3.5 py-2.5 text-sm leading-relaxed ${
                 message.role === 'USER'
                   ? 'ml-auto rounded-br-sm bg-brand-600 text-white'
-                  : 'rounded-bl-sm border border-gray-200 bg-white text-gray-800'
+                  : 'rounded-bl-sm border border-ink-100 bg-white text-ink-800 shadow-sm'
               }`}
             >
               {message.content}
@@ -90,12 +101,12 @@ export function ChatWidget() {
         ))}
 
         {isSending && (
-          <div className="w-fit rounded-2xl rounded-bl-sm border border-gray-200 bg-white px-3 py-2">
+          <div className="w-fit rounded-lg rounded-bl-sm border border-ink-100 bg-white px-3.5 py-3 shadow-sm">
             <span className="flex gap-1">
               {[0, 150, 300].map((delay) => (
                 <span
                   key={delay}
-                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-gray-400"
+                  className="h-1.5 w-1.5 animate-bounce rounded-full bg-brand-500"
                   style={{ animationDelay: `${delay}ms` }}
                 />
               ))}
@@ -116,7 +127,7 @@ export function ChatWidget() {
               <button
                 key={suggestion}
                 onClick={() => send(suggestion)}
-                className="rounded-full border border-brand-200 bg-white px-2.5 py-1 text-xs text-brand-700 hover:bg-brand-50"
+                className="rounded-md border border-brand-200 bg-white px-2.5 py-1.5 text-xs font-medium text-brand-700 transition-colors hover:border-brand-500 hover:bg-brand-50"
               >
                 {suggestion}
               </button>
@@ -125,19 +136,19 @@ export function ChatWidget() {
         )}
       </div>
 
-      <form onSubmit={handleSubmit} className="flex gap-2 border-t border-gray-200 p-3">
+      <form onSubmit={handleSubmit} className="flex gap-2 border-t border-ink-100 bg-white p-3">
         <input
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
           placeholder="Nhập câu hỏi của bạn..."
           maxLength={2000}
           disabled={isSending}
-          className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500 disabled:bg-gray-50"
+          className="field flex-1 disabled:bg-ink-50"
         />
         <button
           type="submit"
           disabled={isSending || !draft.trim()}
-          className="rounded-lg bg-brand-600 px-4 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
+          className="rounded-md bg-brand-600 px-4 font-display text-sm font-bold uppercase tracking-wide text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
         >
           Gửi
         </button>
@@ -159,15 +170,15 @@ function ChatProductCard({
     <Link
       to={`/products/${product.slug}`}
       onClick={onNavigate}
-      className="flex gap-2 rounded-xl border border-gray-200 bg-white p-2 transition-colors hover:border-brand-300"
+      className="flex gap-2 rounded-lg border border-ink-100 bg-white p-2 transition-all hover:-translate-y-0.5 hover:border-brand-500 hover:shadow-card"
     >
-      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+      <div className="h-14 w-14 shrink-0 overflow-hidden rounded-lg bg-ink-100">
         <ProductImage src={product.primaryImage} alt={product.name} />
       </div>
       <div className="min-w-0 flex-1">
-        <p className="truncate text-xs font-medium text-gray-900">{product.name}</p>
-        <p className="text-xs text-gray-400">{product.brand.name}</p>
-        <p className="text-sm font-semibold text-brand-600">{formatCurrency(price)}</p>
+        <p className="label-xs text-brand-600">{product.brand.name}</p>
+        <p className="truncate text-xs font-medium text-ink-900">{product.name}</p>
+        <p className="font-display text-base font-bold text-ink-900">{formatCurrency(price)}</p>
       </div>
     </Link>
   );

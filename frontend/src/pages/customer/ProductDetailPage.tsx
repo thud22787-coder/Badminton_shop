@@ -77,7 +77,7 @@ export function ProductDetailPage() {
     <div>
       <div className="grid grid-cols-1 gap-8 md:grid-cols-2">
         <div>
-          <div className="aspect-square overflow-hidden rounded-xl bg-gray-100">
+          <div className="aspect-square overflow-hidden rounded-lg border border-ink-100 bg-ink-50">
             <ProductImage src={activeImage} alt={product.name} />
           </div>
           {product.images.length > 1 && (
@@ -86,8 +86,8 @@ export function ProductDetailPage() {
                 <button
                   key={img.id}
                   onClick={() => setActiveImage(img.url)}
-                  className={`h-16 w-16 overflow-hidden rounded-lg border-2 ${
-                    activeImage === img.url ? 'border-brand-600' : 'border-transparent'
+                  className={`h-16 w-16 overflow-hidden rounded-md border-2 transition-colors ${
+                    activeImage === img.url ? 'border-brand-600' : 'border-ink-100 hover:border-ink-200'
                   }`}
                 >
                   <ProductImage src={img.url} alt="" />
@@ -99,19 +99,21 @@ export function ProductDetailPage() {
 
         <div className="flex flex-col gap-4">
           <div>
-            <span className="text-sm text-gray-500">{product.brand.name}</span>
-            <h1 className="text-2xl font-bold text-gray-900">{product.name}</h1>
+            <span className="label-xs text-brand-600">{product.brand.name}</span>
+            <h1 className="font-display text-3xl font-extrabold leading-tight text-ink-900 sm:text-4xl">
+              {product.name}
+            </h1>
             <div className="mt-1">
               <RatingStars value={product.ratingAvg} count={product.ratingCount} />
             </div>
           </div>
 
           <div className="flex items-baseline gap-3">
-            <span className="text-2xl font-bold text-brand-600">
+            <span className="font-display text-4xl font-extrabold text-ink-900">
               {formatCurrency(selectedVariant?.price ?? (hasSale ? product.salePrice! : product.basePrice))}
             </span>
             {hasSale && !selectedVariant && (
-              <span className="text-gray-400 line-through">{formatCurrency(product.basePrice)}</span>
+              <span className="text-base text-ink-400 line-through">{formatCurrency(product.basePrice)}</span>
             )}
           </div>
 
@@ -119,15 +121,17 @@ export function ProductDetailPage() {
 
           {product.variants.length > 0 && (
             <div>
-              <p className="mb-2 text-sm font-medium text-gray-700">Chọn phân loại:</p>
+              <p className="label-xs mb-2 text-ink-600">Chọn phân loại</p>
               <div className="flex flex-wrap gap-2">
                 {product.variants.map((v) => (
                   <button
                     key={v.id}
                     disabled={v.stockQuantity === 0}
                     onClick={() => setVariantId(v.id)}
-                    className={`rounded-lg border px-3 py-1.5 text-sm disabled:cursor-not-allowed disabled:opacity-40 ${
-                      variantId === v.id ? 'border-brand-600 bg-brand-50 text-brand-700' : 'border-gray-300 text-gray-700'
+                    className={`rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:cursor-not-allowed disabled:line-through disabled:opacity-40 ${
+                      variantId === v.id
+                        ? 'border-brand-600 bg-brand-600 text-white'
+                        : 'border-ink-200 text-ink-700 hover:border-ink-400'
                     }`}
                   >
                     {v.variantName}
@@ -139,13 +143,13 @@ export function ProductDetailPage() {
           )}
 
           {selectedVariant && (
-            <p className="text-sm text-gray-500">
+            <p className="text-sm text-ink-400">
               SKU: {selectedVariant.sku} · Còn {selectedVariant.stockQuantity} sản phẩm
             </p>
           )}
 
           <div className="flex items-center gap-3">
-            <label className="text-sm font-medium text-gray-700" htmlFor="quantity">
+            <label className="label-xs text-ink-600" htmlFor="quantity">
               Số lượng
             </label>
             <input
@@ -159,31 +163,35 @@ export function ProductDetailPage() {
                 const max = selectedVariant?.stockQuantity ?? 1;
                 setQuantity(Number.isNaN(q) ? 1 : Math.min(Math.max(1, q), max));
               }}
-              className="w-20 rounded-lg border border-gray-300 px-3 py-1.5 text-sm"
+              className="field w-20"
             />
           </div>
 
           {addError && <ErrorMessage message={addError} />}
           {addedMessage && (
-            <p className="rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">Đã thêm vào giỏ hàng!</p>
+            <p className="rounded-md border border-green-200 bg-green-50 px-3 py-2 text-sm font-medium text-green-700">
+              ✓ Đã thêm vào giỏ hàng!
+            </p>
           )}
 
           <Button
+            size="lg"
+            className="w-full sm:w-auto"
             onClick={handleAddToCart}
             loading={addToCartMutation.isPending}
             disabled={!selectedVariant || selectedVariant.stockQuantity === 0 || product.status === 'HIDDEN'}
           >
-            {selectedVariant?.stockQuantity === 0 ? 'Hết hàng' : 'Thêm vào giỏ hàng'}
+            {selectedVariant?.stockQuantity === 0 ? 'Hết hàng' : '🛒 Thêm vào giỏ hàng'}
           </Button>
 
           {product.attributes.length > 0 && (
-            <div className="mt-4 rounded-xl border border-gray-200 bg-white p-4">
-              <p className="mb-2 text-sm font-semibold text-gray-900">Thông số kỹ thuật</p>
+            <div className="mt-4 rounded-lg border border-ink-100 bg-white p-4 shadow-card">
+              <p className="label-xs mb-3 text-ink-900">Thông số kỹ thuật</p>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-sm">
                 {product.attributes.map((attr) => (
                   <div key={attr.key} className="contents">
-                    <dt className="text-gray-500">{attr.key}</dt>
-                    <dd className="text-gray-800">{attr.value}</dd>
+                    <dt className="text-ink-400">{attr.key}</dt>
+                    <dd className="font-medium text-ink-800">{attr.value}</dd>
                   </div>
                 ))}
               </dl>
@@ -191,8 +199,8 @@ export function ProductDetailPage() {
           )}
 
           {product.description && (
-            <div className="text-sm text-gray-700">
-              <p className="mb-1 font-semibold text-gray-900">Mô tả</p>
+            <div className="text-sm leading-relaxed text-ink-700">
+              <p className="label-xs mb-2 text-ink-900">Mô tả</p>
               <p className="whitespace-pre-line">{product.description}</p>
             </div>
           )}

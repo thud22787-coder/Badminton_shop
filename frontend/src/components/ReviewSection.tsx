@@ -64,7 +64,7 @@ export function ReviewSection({ slug }: { slug: string }) {
   return (
     <section className="mt-10">
       <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-gray-900">Đánh giá sản phẩm</h2>
+        <h2 className="text-xl font-bold text-ink-900">Đánh giá sản phẩm</h2>
         {isAuthenticated && !myReview && !showForm && (
           <Button variant="secondary" onClick={() => setShowForm(true)}>
             Viết đánh giá
@@ -73,16 +73,16 @@ export function ReviewSection({ slug }: { slug: string }) {
       </div>
 
       {showForm && (
-        <form onSubmit={handleSubmit} className="mb-6 flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
+        <form onSubmit={handleSubmit} className="mb-6 flex flex-col gap-3 rounded-lg border border-ink-100 bg-white p-4">
           {error && <ErrorMessage message={error} />}
           <div className="flex items-center gap-2">
-            <span className="text-sm text-gray-700">Điểm đánh giá:</span>
+            <span className="text-sm text-ink-700">Điểm đánh giá:</span>
             {[1, 2, 3, 4, 5].map((n) => (
               <button
                 type="button"
                 key={n}
                 onClick={() => setRating(n)}
-                className={`text-xl ${n <= rating ? 'text-amber-500' : 'text-gray-300'}`}
+                className={`text-xl ${n <= rating ? 'text-amber-500' : 'text-ink-200'}`}
               >
                 ★
               </button>
@@ -94,7 +94,7 @@ export function ReviewSection({ slug }: { slug: string }) {
             placeholder="Chia sẻ cảm nhận của bạn (tùy chọn)..."
             maxLength={2000}
             rows={3}
-            className="rounded-lg border border-gray-300 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"
+            className="rounded-lg border border-ink-200 px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-500"
           />
           <div className="flex gap-2">
             <Button type="submit" loading={createMutation.isPending}>
@@ -110,23 +110,23 @@ export function ReviewSection({ slug }: { slug: string }) {
       {isLoading && <Spinner />}
 
       {data && data.content.length === 0 && (
-        <p className="py-6 text-center text-sm text-gray-500">Chưa có đánh giá nào cho sản phẩm này.</p>
+        <p className="py-6 text-center text-sm text-ink-400">Chưa có đánh giá nào cho sản phẩm này.</p>
       )}
 
       {data && data.content.length > 0 && (
         <>
           <ul className="flex flex-col gap-4">
             {data.content.map((review) => (
-              <li key={review.id} className="rounded-xl border border-gray-200 bg-white p-4">
+              <li key={review.id} className="rounded-lg border border-ink-100 bg-white p-4">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="font-medium text-gray-900">{review.userFullName}</p>
+                    <p className="font-medium text-ink-900">{review.userFullName}</p>
                     <span className="text-amber-500">{'★'.repeat(review.rating)}</span>
-                    <span className="text-gray-300">{'★'.repeat(5 - review.rating)}</span>
+                    <span className="text-ink-200">{'★'.repeat(5 - review.rating)}</span>
                   </div>
-                  <span className="text-xs text-gray-400">{formatDateTime(review.createdAt)}</span>
+                  <span className="text-xs text-ink-400">{formatDateTime(review.createdAt)}</span>
                 </div>
-                {review.comment && <p className="mt-2 text-sm text-gray-700">{review.comment}</p>}
+                {review.comment && <p className="mt-2 text-sm text-ink-700">{review.comment}</p>}
                 {review.userId === user?.id && (
                   <button
                     className="mt-2 text-xs text-red-600 hover:underline"

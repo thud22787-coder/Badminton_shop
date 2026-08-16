@@ -27,7 +27,7 @@ export function ProductImage({
         aria-label={alt}
       >
         <span className="text-3xl opacity-30">🏸</span>
-        <span className="px-2 text-center text-[10px] uppercase tracking-wide text-gray-400">
+        <span className="px-2 text-center text-[10px] uppercase tracking-wide text-ink-400">
           Đang cập nhật ảnh
         </span>
       </div>

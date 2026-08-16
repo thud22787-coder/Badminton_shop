@@ -49,7 +49,7 @@ export function AddressForm({ initial, onSubmit, onCancel, loading }: AddressFor
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-4">
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-lg border border-ink-100 bg-white p-4">
       <div className="grid grid-cols-2 gap-3">
         <Input label="Tên người nhận" required value={form.recipientName} onChange={(e) => update('recipientName', e.target.value)} error={fieldErrors.recipientName} />
         <Input label="Số điện thoại" required value={form.phone} onChange={(e) => update('phone', e.target.value)} error={fieldErrors.phone} />
@@ -60,7 +60,7 @@ export function AddressForm({ initial, onSubmit, onCancel, loading }: AddressFor
         <Input label="Phường/Xã" required value={form.ward} onChange={(e) => update('ward', e.target.value)} error={fieldErrors.ward} />
       </div>
       <Input label="Địa chỉ cụ thể" required value={form.street} onChange={(e) => update('street', e.target.value)} error={fieldErrors.street} />
-      <label className="flex items-center gap-2 text-sm text-gray-700">
+      <label className="flex items-center gap-2 text-sm text-ink-700">
         <input type="checkbox" checked={form.isDefault} onChange={(e) => update('isDefault', e.target.checked)} />
         Đặt làm địa chỉ mặc định
       </label>

@@ -8,15 +8,15 @@ import type { ReactNode } from 'react';
 function InfoLayout({ title, children }: { title: string; children: ReactNode }) {
   return (
     <div className="mx-auto max-w-3xl">
-      <nav className="mb-4 text-sm text-gray-500">
+      <nav className="mb-4 text-sm text-ink-400">
         <Link to="/" className="hover:text-brand-600">
           Trang chủ
         </Link>
         <span className="mx-2">/</span>
-        <span className="text-gray-700">{title}</span>
+        <span className="text-ink-700">{title}</span>
       </nav>
-      <h1 className="text-2xl font-bold text-gray-900">{title}</h1>
-      <div className="mt-6 flex flex-col gap-6 rounded-xl border border-gray-200 bg-white p-6 text-sm leading-relaxed text-gray-700">
+      <h1 className="text-2xl font-bold text-ink-900">{title}</h1>
+      <div className="mt-6 flex flex-col gap-6 rounded-lg border border-ink-100 bg-white p-6 text-sm leading-relaxed text-ink-700">
         {children}
       </div>
     </div>
@@ -26,7 +26,7 @@ function InfoLayout({ title, children }: { title: string; children: ReactNode })
 function Section({ heading, children }: { heading: string; children: ReactNode }) {
   return (
     <section>
-      <h2 className="mb-2 text-base font-semibold text-gray-900">{heading}</h2>
+      <h2 className="mb-2 text-base font-semibold text-ink-900">{heading}</h2>
       {children}
     </section>
   );

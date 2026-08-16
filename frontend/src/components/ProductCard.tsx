@@ -3,46 +3,58 @@ import type { ProductSummaryResponse } from '../types/api';
 import { formatCurrency } from '../utils/format';
 import { RatingStars } from './ui/RatingStars';
 import { ProductImage } from './ProductImage';
+import { Badge } from './ui/Badge';
 
 export function ProductCard({ product }: { product: ProductSummaryResponse }) {
   const hasSale = product.salePrice !== null && product.salePrice < product.basePrice;
   const discountPercent = hasSale
     ? Math.round(((product.basePrice - product.salePrice!) / product.basePrice) * 100)
     : 0;
+  const outOfStock = product.status === 'OUT_OF_STOCK';
 
   return (
     <Link
       to={`/products/${product.slug}`}
-      className="group flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white transition-all hover:-translate-y-0.5 hover:border-brand-200 hover:shadow-lg"
+      className="group flex flex-col overflow-hidden rounded-lg border border-ink-100 bg-white shadow-card transition-all duration-200 hover:-translate-y-1 hover:border-brand-300 hover:shadow-card-hover"
     >
-      <div className="relative aspect-square overflow-hidden bg-gray-100">
-        <div className="h-full w-full transition-transform duration-300 group-hover:scale-105">
+      <div className="relative aspect-square overflow-hidden bg-ink-50">
+        <div className="h-full w-full transition-transform duration-500 group-hover:scale-110">
           <ProductImage src={product.primaryImage} alt={product.name} />
         </div>
+
         {hasSale && discountPercent > 0 && (
-          <span className="absolute left-2 top-2 rounded-md bg-red-500 px-1.5 py-0.5 text-xs font-semibold text-white shadow-sm">
+          <Badge tone="sale" className="absolute left-0 top-3 rounded-l-none px-2 py-1 text-xs shadow-sm">
             -{discountPercent}%
-          </span>
+          </Badge>
         )}
-        {product.status === 'OUT_OF_STOCK' && (
-          <span className="absolute inset-0 flex items-center justify-center bg-white/70 text-sm font-semibold text-gray-600">
+
+        {outOfStock && (
+          <span className="absolute inset-0 flex items-center justify-center bg-white/80 font-display text-lg uppercase tracking-wide text-ink-600 backdrop-blur-[1px]">
             Tạm hết hàng
           </span>
         )}
+
+        {/* Gợi ý hành động, chỉ hiện khi rê chuột — giữ thẻ gọn khi đứng yên. */}
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 translate-y-full bg-ink-900/90 py-2 text-center font-display text-sm uppercase tracking-widest text-white transition-transform duration-200 group-hover:translate-y-0">
+          Xem chi tiết
+        </span>
       </div>
 
-      <div className="flex flex-1 flex-col gap-1 p-3">
-        <span className="text-xs uppercase tracking-wide text-gray-400">{product.brand.name}</span>
-        <h3 className="line-clamp-2 text-sm font-medium text-gray-900 group-hover:text-brand-700">
+      <div className="flex flex-1 flex-col gap-1.5 p-3">
+        <span className="label-xs text-brand-600">{product.brand.name}</span>
+
+        <h3 className="line-clamp-2 font-sans text-sm font-medium leading-snug text-ink-900 transition-colors group-hover:text-brand-700">
           {product.name}
         </h3>
+
         <RatingStars value={product.ratingAvg} count={product.ratingCount} />
-        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1">
-          <span className="font-semibold text-brand-600">
+
+        <div className="mt-auto flex flex-wrap items-baseline gap-x-2 pt-1.5">
+          <span className="font-display text-xl font-bold text-ink-900">
             {formatCurrency(hasSale ? product.salePrice! : product.basePrice)}
           </span>
           {hasSale && (
-            <span className="text-xs text-gray-400 line-through">{formatCurrency(product.basePrice)}</span>
+            <span className="text-xs text-ink-400 line-through">{formatCurrency(product.basePrice)}</span>
           )}
         </div>
       </div>

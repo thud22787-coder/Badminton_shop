@@ -23,7 +23,7 @@ export function OrdersPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-gray-900">Đơn hàng của tôi</h1>
+      <h1 className="text-2xl font-bold text-ink-900">Đơn hàng của tôi</h1>
 
       <div className="flex flex-wrap gap-2">
         {STATUS_FILTERS.map((s) => (
@@ -34,7 +34,7 @@ export function OrdersPage() {
               setPage(0);
             }}
             className={`rounded-full px-3 py-1.5 text-xs font-medium ${
-              status === s ? 'bg-brand-600 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
+              status === s ? 'bg-brand-600 text-white' : 'bg-ink-100 text-ink-600 hover:bg-ink-100'
             }`}
           >
             {s ? ORDER_STATUS_LABEL[s] : 'Tất cả'}
@@ -46,7 +46,7 @@ export function OrdersPage() {
       {error && <ErrorMessage message={extractErrorMessage(error)} />}
 
       {data && data.content.length === 0 && (
-        <p className="py-10 text-center text-gray-500">Chưa có đơn hàng nào.</p>
+        <p className="py-10 text-center text-ink-400">Chưa có đơn hàng nào.</p>
       )}
 
       {data && data.content.length > 0 && (
@@ -56,16 +56,16 @@ export function OrdersPage() {
               <Link
                 key={order.id}
                 to={`/orders/${order.orderCode}`}
-                className="flex items-center justify-between rounded-xl border border-gray-200 bg-white p-4 hover:shadow-sm"
+                className="flex items-center justify-between rounded-lg border border-ink-100 bg-white p-4 hover:shadow-sm"
               >
                 <div>
-                  <p className="font-medium text-gray-900">{order.orderCode}</p>
-                  <p className="text-sm text-gray-500">
+                  <p className="font-medium text-ink-900">{order.orderCode}</p>
+                  <p className="text-sm text-ink-400">
                     {order.itemCount} sản phẩm · {formatDateTime(order.createdAt)}
                   </p>
                 </div>
                 <div className="flex items-center gap-4">
-                  <span className="font-semibold text-gray-900">{formatCurrency(order.totalAmount)}</span>
+                  <span className="font-semibold text-ink-900">{formatCurrency(order.totalAmount)}</span>
                   <Badge className={ORDER_STATUS_COLOR[order.status]}>{ORDER_STATUS_LABEL[order.status]}</Badge>
                 </div>
               </Link>

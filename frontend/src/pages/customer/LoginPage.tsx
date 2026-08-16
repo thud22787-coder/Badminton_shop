@@ -44,13 +44,13 @@ export function LoginPage() {
 
   return (
     <div className="mx-auto mt-10 max-w-sm">
-      <h1 className="mb-6 text-center text-2xl font-bold text-gray-900">Đăng nhập</h1>
+      <h1 className="mb-6 text-center text-2xl font-bold text-ink-900">Đăng nhập</h1>
       {reason && (
         <p className="mb-4 rounded-lg border border-brand-100 bg-brand-50 px-4 py-3 text-center text-sm text-brand-700">
           {reason}
         </p>
       )}
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-xl border border-gray-200 bg-white p-6">
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4 rounded-lg border border-ink-100 bg-white p-6">
         {error && <ErrorMessage message={error} />}
         <Input
           id="email"
@@ -75,7 +75,7 @@ export function LoginPage() {
         <Button type="submit" loading={loading} className="w-full">
           Đăng nhập
         </Button>
-        <p className="text-center text-sm text-gray-600">
+        <p className="text-center text-sm text-ink-600">
           Chưa có tài khoản?{' '}
           {/* Giữ nguyên state để đăng ký xong cũng quay lại đúng trang đang dở */}
           <Link to="/register" state={location.state} className="font-medium text-brand-600 hover:underline">

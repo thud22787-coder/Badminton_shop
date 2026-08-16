@@ -41,8 +41,8 @@ export function CartPage() {
     return (
       <div className="py-16 text-center">
         <p className="text-4xl">🛒</p>
-        <p className="mt-3 font-medium text-gray-700">Đăng nhập để xem giỏ hàng</p>
-        <p className="mt-1 text-sm text-gray-500">
+        <p className="mt-3 font-medium text-ink-700">Đăng nhập để xem giỏ hàng</p>
+        <p className="mt-1 text-sm text-ink-400">
           Giỏ hàng được lưu theo tài khoản nên bạn có thể mua tiếp trên thiết bị khác.
         </p>
         <div className="mt-6 flex justify-center gap-3">
@@ -56,7 +56,7 @@ export function CartPage() {
           <Link
             to="/register"
             state={buildAuthRedirectState(location, 'Tạo tài khoản để bắt đầu mua sắm.')}
-            className="rounded-lg border border-gray-300 px-5 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+            className="rounded-lg border border-ink-200 px-5 py-2 text-sm font-medium text-ink-700 hover:bg-ink-50"
           >
             Đăng ký
           </Link>
@@ -72,7 +72,7 @@ export function CartPage() {
   if (cart.items.length === 0) {
     return (
       <div className="py-16 text-center">
-        <p className="text-gray-500">Giỏ hàng của bạn đang trống.</p>
+        <p className="text-ink-400">Giỏ hàng của bạn đang trống.</p>
         <Link to="/products" className="mt-4 inline-block font-medium text-brand-600 hover:underline">
           Tiếp tục mua sắm →
         </Link>
@@ -82,20 +82,20 @@ export function CartPage() {
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-bold text-gray-900">Giỏ hàng ({cart.itemCount})</h1>
+      <h1 className="text-2xl font-bold text-ink-900">Giỏ hàng ({cart.itemCount})</h1>
       {itemError && <ErrorMessage message={itemError} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="flex flex-col gap-3 lg:col-span-2">
           {cart.items.map((item) => (
-            <div key={item.id} className="flex gap-4 rounded-xl border border-gray-200 bg-white p-4">
-              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-gray-100">
+            <div key={item.id} className="flex gap-4 rounded-lg border border-ink-100 bg-white p-4">
+              <div className="h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-ink-100">
                 <ProductImage src={item.image} alt={item.productName} />
               </div>
               <div className="flex flex-1 flex-col justify-between">
                 <div>
-                  <p className="font-medium text-gray-900">{item.productName}</p>
-                  <p className="text-sm text-gray-500">{item.variantName}</p>
+                  <p className="font-medium text-ink-900">{item.productName}</p>
+                  <p className="text-sm text-ink-400">{item.variantName}</p>
                   <p className="text-sm font-semibold text-brand-600">{formatCurrency(item.unitPrice)}</p>
                 </div>
                 <div className="flex items-center gap-3">
@@ -113,7 +113,7 @@ export function CartPage() {
                         setItemError(`Chỉ còn ${item.stockQuantity} sản phẩm trong kho.`);
                       }
                     }}
-                    className="w-20 rounded-lg border border-gray-300 px-2 py-1 text-sm"
+                    className="w-20 rounded-lg border border-ink-200 px-2 py-1 text-sm"
                   />
                   <button
                     className="text-sm text-red-600 hover:underline"
@@ -123,17 +123,17 @@ export function CartPage() {
                   </button>
                 </div>
               </div>
-              <div className="text-right font-semibold text-gray-900">{formatCurrency(item.lineTotal)}</div>
+              <div className="text-right font-semibold text-ink-900">{formatCurrency(item.lineTotal)}</div>
             </div>
           ))}
         </div>
 
-        <div className="h-fit rounded-xl border border-gray-200 bg-white p-5">
-          <div className="flex justify-between text-sm text-gray-600">
+        <div className="h-fit rounded-lg border border-ink-100 bg-white p-5">
+          <div className="flex justify-between text-sm text-ink-600">
             <span>Tạm tính</span>
-            <span className="font-medium text-gray-900">{formatCurrency(cart.subtotal)}</span>
+            <span className="font-medium text-ink-900">{formatCurrency(cart.subtotal)}</span>
           </div>
-          <p className="mt-1 text-xs text-gray-400">Phí vận chuyển tính ở bước thanh toán.</p>
+          <p className="mt-1 text-xs text-ink-400">Phí vận chuyển tính ở bước thanh toán.</p>
           <Button className="mt-4 w-full" onClick={() => navigate('/checkout')}>
             Tiến hành thanh toán
           </Button>

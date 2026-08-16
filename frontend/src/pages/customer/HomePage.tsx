@@ -8,7 +8,7 @@ import { ErrorMessage } from '../../components/ui/ErrorMessage';
 import { extractErrorMessage } from '../../api/client';
 import type { ProductSummaryResponse } from '../../types/api';
 
-/** Icon minh họa cho từng ngành hàng gốc — khớp slug trong V9/V7. */
+/** Icon minh họa cho từng ngành hàng gốc — khớp slug trong V7/V9. */
 const CATEGORY_ICON: Record<string, string> = {
   'vot-cau-long': '🏸',
   'giay-cau-long': '👟',
@@ -19,10 +19,17 @@ const CATEGORY_ICON: Record<string, string> = {
 };
 
 const SERVICE_PROMISES = [
-  { icon: '✅', title: 'Hàng chính hãng', desc: 'Nhập khẩu chính ngạch, đầy đủ tem nhãn' },
-  { icon: '🚚', title: 'Giao nhanh toàn quốc', desc: 'Nội thành 24h, tỉnh thành 2-4 ngày' },
+  { icon: '✅', title: 'Chính hãng 100%', desc: 'Nhập khẩu chính ngạch, đủ tem nhãn' },
+  { icon: '🚚', title: 'Giao nhanh toàn quốc', desc: 'Nội thành 24h · Tỉnh 2-4 ngày' },
   { icon: '🔄', title: 'Đổi trả 7 ngày', desc: 'Lỗi nhà sản xuất đổi mới miễn phí' },
-  { icon: '🎾', title: 'Căng vợt miễn phí', desc: 'Tặng công căng khi mua vợt tại shop' },
+  { icon: '🎾', title: 'Căng vợt miễn phí', desc: 'Tặng công căng khi mua vợt' },
+];
+
+const PLAY_STYLES = [
+  { label: 'Mới bắt đầu', sub: 'Vợt nhẹ, dễ đánh', to: '/products?category=vot-nguoi-moi' },
+  { label: 'Thích đập cầu', sub: 'Vợt nặng đầu', to: '/products?category=vot-tan-cong' },
+  { label: 'Chơi phòng thủ', sub: 'Vợt nhẹ đầu', to: '/products?category=vot-phong-thu' },
+  { label: 'Công thủ toàn diện', sub: 'Cân bằng', to: '/products?category=vot-toan-dien' },
 ];
 
 export function HomePage() {
@@ -44,46 +51,77 @@ export function HomePage() {
   });
 
   return (
-    <div className="flex flex-col gap-12">
-      {/* Hero */}
-      <section className="overflow-hidden rounded-2xl bg-gradient-to-br from-brand-600 via-brand-600 to-brand-800 px-6 py-14 text-center text-white sm:px-12">
-        <p className="text-sm font-medium uppercase tracking-widest text-brand-100">
-          Badminton Shop
-        </p>
-        <h1 className="mx-auto mt-3 max-w-2xl text-3xl font-bold leading-tight sm:text-4xl">
-          Tất cả cho người chơi cầu lông
-        </h1>
-        <p className="mx-auto mt-4 max-w-xl text-brand-50">
-          Vợt, giày, quả cầu, túi vợt, cước, quấn cán và trang phục — hàng chính hãng từ Yonex,
-          Victor, Li-Ning, Mizuno và nhiều thương hiệu khác.
-        </p>
-        <div className="mt-7 flex flex-wrap justify-center gap-3">
-          <Link
-            to="/products"
-            className="rounded-lg bg-white px-6 py-2.5 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50"
-          >
-            Mua sắm ngay
-          </Link>
-          <Link
-            to="/products?category=vot-cau-long"
-            className="rounded-lg border border-white/40 px-6 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/10"
-          >
-            Xem vợt cầu lông
-          </Link>
+    <div className="flex flex-col gap-14">
+      {/* Hero tối, tương phản mạnh — đây là thứ tạo cảm giác "shop thể thao" ngay từ màn đầu */}
+      <section className="relative -mx-4 overflow-hidden bg-ink-900 bg-court-lines px-6 py-16 sm:px-12 lg:py-20">
+        <div
+          aria-hidden
+          className="absolute -right-24 -top-24 h-80 w-80 rounded-full bg-brand-600/25 blur-3xl"
+        />
+        <div
+          aria-hidden
+          className="absolute -bottom-32 -left-20 h-80 w-80 rounded-full bg-volt-500/15 blur-3xl"
+        />
+
+        <div className="relative mx-auto max-w-3xl text-center">
+          <span className="label-xs inline-block -skew-x-12 bg-brand-600 px-3 py-1 text-white">
+            Badminton Shop
+          </span>
+
+          <h1 className="mt-5 font-display text-5xl font-extrabold uppercase leading-[0.95] text-white sm:text-6xl lg:text-7xl">
+            Tất cả cho
+            <br />
+            <span className="text-brand-500">người chơi cầu lông</span>
+          </h1>
+
+          <p className="mx-auto mt-5 max-w-xl text-sm leading-relaxed text-ink-200 sm:text-base">
+            Vợt, giày, quả cầu, túi vợt, cước, quấn cán và trang phục — hàng chính hãng từ Yonex,
+            Victor, Li-Ning, Mizuno và nhiều thương hiệu khác.
+          </p>
+
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link
+              to="/products"
+              className="rounded-md bg-brand-600 px-7 py-3 font-display text-base font-bold uppercase tracking-wider text-white transition-all hover:bg-brand-500 active:scale-[.98]"
+            >
+              Mua sắm ngay
+            </Link>
+            <Link
+              to="/products?category=vot-cau-long"
+              className="rounded-md border border-white/25 px-7 py-3 font-display text-base font-bold uppercase tracking-wider text-white transition-colors hover:border-white/60 hover:bg-white/10"
+            >
+              Xem vợt cầu lông
+            </Link>
+          </div>
+
+          <dl className="mx-auto mt-10 grid max-w-lg grid-cols-3 gap-4 border-t border-white/10 pt-6">
+            {[
+              { n: '40+', l: 'Sản phẩm' },
+              { n: '7', l: 'Thương hiệu' },
+              { n: '6', l: 'Ngành hàng' },
+            ].map((stat) => (
+              <div key={stat.l}>
+                <dt className="font-display text-3xl font-extrabold text-volt-400">{stat.n}</dt>
+                <dd className="label-xs mt-0.5 text-ink-400">{stat.l}</dd>
+              </div>
+            ))}
+          </dl>
         </div>
       </section>
 
       {/* Cam kết dịch vụ */}
-      <section className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+      <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         {SERVICE_PROMISES.map((promise) => (
           <div
             key={promise.title}
-            className="flex items-start gap-3 rounded-xl border border-gray-200 bg-white p-4"
+            className="flex items-start gap-3 rounded-lg border border-ink-100 bg-white p-4 transition-colors hover:border-brand-300"
           >
-            <span className="text-2xl">{promise.icon}</span>
-            <div>
-              <p className="text-sm font-semibold text-gray-900">{promise.title}</p>
-              <p className="mt-0.5 text-xs text-gray-500">{promise.desc}</p>
+            <span className="text-2xl leading-none">{promise.icon}</span>
+            <div className="min-w-0">
+              <p className="font-display text-base font-bold uppercase leading-tight text-ink-900">
+                {promise.title}
+              </p>
+              <p className="mt-1 text-xs leading-snug text-ink-400">{promise.desc}</p>
             </div>
           </div>
         ))}
@@ -91,23 +129,26 @@ export function HomePage() {
 
       {/* Ngành hàng */}
       <section>
-        <h2 className="mb-4 text-xl font-bold text-gray-900">Danh mục sản phẩm</h2>
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+        <h2 className="section-title mb-6">Ngành hàng</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
           {categoryTree?.map((category) => (
             <Link
               key={category.id}
               to={`/products?category=${category.slug}`}
-              className="flex flex-col items-center gap-2 rounded-xl border border-gray-200 bg-white p-5 text-center transition-all hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md"
+              className="group flex flex-col items-center gap-2 rounded-lg border border-ink-100 bg-white p-5 text-center transition-all hover:-translate-y-1 hover:border-brand-500 hover:shadow-card-hover"
             >
-              <span className="text-3xl">{CATEGORY_ICON[category.slug] ?? '🏸'}</span>
-              <span className="text-sm font-medium text-gray-800">{category.name}</span>
-              <span className="text-xs text-gray-400">{category.children.length} nhóm</span>
+              <span className="text-3xl transition-transform group-hover:scale-110">
+                {CATEGORY_ICON[category.slug] ?? '🏸'}
+              </span>
+              <span className="font-display text-base font-bold uppercase leading-tight text-ink-900 group-hover:text-brand-600">
+                {category.name}
+              </span>
+              <span className="label-xs text-ink-400">{category.children.length} nhóm</span>
             </Link>
           ))}
         </div>
       </section>
 
-      {/* Sản phẩm mới */}
       <ProductSection
         title="Sản phẩm mới"
         viewAllTo="/products"
@@ -116,53 +157,44 @@ export function HomePage() {
         error={error}
       />
 
-      {/* Vợt nổi bật */}
+      {/* Chọn theo lối chơi — dải tối để ngắt nhịp giữa các dải sản phẩm trắng */}
+      <section className="relative -mx-4 overflow-hidden bg-ink-900 bg-court-lines px-6 py-12 sm:px-12">
+        <div className="relative mx-auto max-w-4xl text-center">
+          <h2 className="font-display text-3xl font-extrabold uppercase text-white sm:text-4xl">
+            Chưa biết chọn vợt nào?
+          </h2>
+          <p className="mx-auto mt-2 max-w-lg text-sm text-ink-200">
+            Chọn theo lối chơi của bạn — hoặc hỏi trợ lý ở góc phải màn hình.
+          </p>
+
+          <div className="mt-7 grid grid-cols-2 gap-3 lg:grid-cols-4">
+            {PLAY_STYLES.map((style) => (
+              <Link
+                key={style.label}
+                to={style.to}
+                className="group rounded-md border border-white/15 bg-white/5 p-4 text-left transition-all hover:border-brand-500 hover:bg-white/10"
+              >
+                <p className="font-display text-lg font-bold uppercase leading-tight text-white group-hover:text-brand-400">
+                  {style.label}
+                </p>
+                <p className="mt-1 text-xs text-ink-400">{style.sub}</p>
+              </Link>
+            ))}
+          </div>
+        </div>
+      </section>
+
       <ProductSection
         title="Vợt cầu lông nổi bật"
         viewAllTo="/products?category=vot-cau-long"
         products={rackets?.content}
       />
 
-      {/* Phụ kiện */}
       <ProductSection
         title="Phụ kiện không thể thiếu"
         viewAllTo="/products?category=phu-kien"
         products={accessories?.content}
       />
-
-      {/* Tư vấn chọn vợt */}
-      <section className="rounded-2xl border border-brand-100 bg-brand-50 px-6 py-10 text-center">
-        <h2 className="text-xl font-bold text-gray-900">Chưa biết chọn vợt nào?</h2>
-        <p className="mx-auto mt-2 max-w-lg text-sm text-gray-600">
-          Lọc theo trình độ, lối chơi và ngân sách để tìm cây vợt hợp với bạn nhất.
-        </p>
-        <div className="mt-5 flex flex-wrap justify-center gap-2">
-          <Link
-            to="/products?category=vot-nguoi-moi"
-            className="rounded-full border border-brand-300 bg-white px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100"
-          >
-            Tôi mới bắt đầu chơi
-          </Link>
-          <Link
-            to="/products?category=vot-tan-cong"
-            className="rounded-full border border-brand-300 bg-white px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100"
-          >
-            Tôi thích đập cầu
-          </Link>
-          <Link
-            to="/products?category=vot-phong-thu"
-            className="rounded-full border border-brand-300 bg-white px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100"
-          >
-            Tôi chơi phòng thủ
-          </Link>
-          <Link
-            to="/products?category=vot-toan-dien"
-            className="rounded-full border border-brand-300 bg-white px-4 py-2 text-sm font-medium text-brand-700 hover:bg-brand-100"
-          >
-            Tôi chơi công thủ toàn diện
-          </Link>
-        </div>
-      </section>
     </div>
   );
 }
@@ -182,9 +214,12 @@ function ProductSection({
 }) {
   return (
     <section>
-      <div className="mb-4 flex items-center justify-between">
-        <h2 className="text-xl font-bold text-gray-900">{title}</h2>
-        <Link to={viewAllTo} className="text-sm font-medium text-brand-600 hover:underline">
+      <div className="mb-6 flex items-end justify-between gap-4">
+        <h2 className="section-title">{title}</h2>
+        <Link
+          to={viewAllTo}
+          className="label-xs shrink-0 pb-2 text-brand-600 transition-colors hover:text-brand-700"
+        >
           Xem tất cả →
         </Link>
       </div>
@@ -193,7 +228,7 @@ function ProductSection({
       {error != null && <ErrorMessage message={extractErrorMessage(error)} />}
 
       {products && products.length > 0 && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
           {products.map((product) => (
             <ProductCard key={product.id} product={product} />
           ))}
