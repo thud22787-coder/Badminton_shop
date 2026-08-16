@@ -1,0 +1,11 @@
+# Profile "test" — chỉ cấp giá trị cho các placeholder mà application.yml yêu cầu,
+# KHÔNG ghi đè cấu trúc config chính (file này nạp THÊM vào application.yml, không thay thế).
+#
+# Test tích hợp chạy trên MySQL dev thật (Docker, cổng 3307) đúng tinh thần CLAUDE.md:
+# các bug thật của project này chỉ lộ khi chạy thật. Mọi test ghi DB đều @Transactional
+# nên tự rollback, không để lại rác trong DB dev.
+
+JWT_SECRET: test-jwt-secret-at-least-32-characters-long-for-hs384
+VNPAY_TMN_CODE: TESTTMN01
+VNPAY_HASH_SECRET: TESTHASHSECRET0123456789
+STORAGE_LOCAL_PATH: ./target/test-uploads

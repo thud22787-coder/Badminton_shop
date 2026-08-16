@@ -1,0 +1,41 @@
+# Maven
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# IDE
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.settings/
+.project
+.classpath
+nbproject/
+.nb-gradle/
+
+# Spring / build
+*.log
+HELP.md
+
+# Secrets & môi trường
+.env
+.env.local
+*.local.yml
+application-local.yml
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Ảnh upload lưu trên disk (ADR-014) — không commit
+uploads/
+
+# AI Service (Python)
+ai-service/.env
+ai-service/__pycache__/
+ai-service/app/__pycache__/
+ai-service/.venv/
+*.pyc
